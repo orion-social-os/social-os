@@ -1,6 +1,8 @@
 import os
 import re
 import json
+import time
+import shutil
 import asyncio
 import urllib.parse
 import urllib.request
@@ -57,33 +59,51 @@ with open("post_info.txt", "w", encoding="utf-8") as f:
 
 print(f"Topic ready: {title} ({len(scenes)} scenes)")
 
-# 2. Har scene ke liye Pollinations.ai se 9:16 AI image download karna (0 API Key)
+# 2. Har scene ke liye Pollinations.ai se 9:16 AI image (retry + delay + no black screen)
 os.makedirs("assets", exist_ok=True)
 image_files = []
+last_good_img = None
 
 for i, sc in enumerate(scenes):
     img_path = f"assets/scene_{i+1}.jpg"
     img_prompt = sc["image_prompt"] + ", vertical portrait 9:16, cinematic, photorealistic, high contrast, no text, no watermark"
     encoded = urllib.parse.quote(img_prompt)
     url = f"https://image.pollinations.ai/prompt/{encoded}?width=1080&height=1920&nologo=true&seed={1000+i}"
-    print(f"Downloading AI image {i+1}/{len(scenes)}...")
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp, open(img_path, "wb") as out:
-            out.write(resp.read())
-        if os.path.getsize(img_path) < 5000:
-            raise ValueError("Image chhoti/invalid hai")
-    except Exception as e:
-        print(f"Image {i+1} retry/fallback error: {e}")
-        # Fallback solid dark image taaki workflow na ruke
-        subprocess.run([
-            "ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=#111122:s=1080x1920:d=1",
-            "-frames:v", "1", img_path
-        ], check=True)
+
+    success = False
+    for attempt in range(1, 4):
+        try:
+            print(f"Downloading AI image {i+1}/{len(scenes)} (attempt {attempt})...")
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=60) as resp, open(img_path, "wb") as out:
+                out.write(resp.read())
+            if os.path.getsize(img_path) >= 10000:
+                success = True
+                last_good_img = img_path
+                break
+            else:
+                raise ValueError("Image chhoti/invalid hai")
+        except Exception as e:
+            print(f"Image {i+1} attempt {attempt} failed: {e}")
+            time.sleep(5)
+
+    if not success:
+        if last_good_img:
+            print(f"Using previous good image as fallback for scene {i+1}")
+            shutil.copy(last_good_img, img_path)
+        else:
+            print(f"Fallback solid dark image for scene {i+1}")
+            subprocess.run([
+                "ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=#111122:s=1080x1920:d=1",
+                "-frames:v", "1", img_path
+            ], check=True)
+
     image_files.append(img_path)
+    if i < len(scenes) - 1:
+        time.sleep(5)
 
 # 3. Edge-TTS se natural Hindi voiceover (retry + fallback voice)
-VOICES = ["hi-IN-MadhurNeural", "hi-IN-SwaraNeural"]
+VOICES = ["hi-IN-SwaraNeural", "hi-IN-MadhurNeural"]
 AUDIO_FILE = "voice.mp3"
 
 async def generate_voice():
@@ -116,21 +136,20 @@ duration = float(subprocess.check_output(dur_cmd).decode().strip())
 scene_dur = duration / len(image_files)
 print(f"Total audio: {duration:.2f}s | Each scene: {scene_dur:.2f}s")
 
-# 5. Har AI image ko moving zoom-in video clip (Ken Burns effect) me badalna
+# 5. Har AI image ko moving zoom-in/out clip me badalna + watermark crop
 clip_files = []
 fps = 25
 frames = max(int(scene_dur * fps), 25)
 
 for i, img in enumerate(image_files):
     clip_path = f"assets/clip_{i+1}.mp4"
-    # Alternate zoom-in / slight zoom-out effect
     if i % 2 == 0:
-        z_expr = f"min(zoom+0.0008,1.15)"
+        z_expr = "min(zoom+0.0008,1.15)"
     else:
-        z_expr = f"if(eq(on,1),1.15,max(zoom-0.0008,1.0))"
+        z_expr = "if(eq(on,1),1.15,max(zoom-0.0008,1.0))"
     vf = (
-        f"scale=1080:1920:force_original_aspect_ratio=increase,"
-        f"crop=1080:1920,"
+        f"scale=1180:2100:force_original_aspect_ratio=increase,"
+        f"crop=1080:1920:(iw-1080)/2:(ih-1920)/2-40,"
         f"zoompan=z='{z_expr}':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps},"
         f"eq=brightness=-0.06:contrast=1.08"
     )
@@ -143,7 +162,6 @@ for i, img in enumerate(image_files):
     ], check=True)
     clip_files.append(clip_path)
 
-# Saari clips ko jorna
 with open("assets/concat.txt", "w", encoding="utf-8") as f:
     for c in clip_files:
         f.write(f"file '{os.path.abspath(c)}'\n")
@@ -153,51 +171,52 @@ subprocess.run([
     "-c", "copy", "assets/merged_bg.mp4"
 ], check=True)
 
-# 6. Guaranteed Hindi Subtitles (Har 4 words ka trending yellow caption)
-SRT_FILE = "subtitles.srt"
+# 6. Proper ASS Subtitles (Center position, clean Devanagari)
+ASS_FILE = "subtitles.ass"
 
-def fmt_time(sec):
+def fmt_ass_time(sec):
     h = int(sec // 3600)
     m = int((sec % 3600) // 60)
     s = int(sec % 60)
-    ms = int((sec - int(sec)) * 1000)
-    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+    cs = int((sec - int(sec)) * 100)
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 words = full_script.split()
 chunk_size = 4
 chunks = [" ".join(words[i:i+chunk_size]) for i in range(0, len(words), chunk_size)]
 t_per_chunk = duration / max(len(chunks), 1)
 
-with open(SRT_FILE, "w", encoding="utf-8") as f:
+ass_header = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Noto Sans Devanagari,64,&H0000FFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,2,40,40,820,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+with open(ASS_FILE, "w", encoding="utf-8") as f:
+    f.write(ass_header)
     for idx, text in enumerate(chunks):
         st = idx * t_per_chunk
         en = min((idx + 1) * t_per_chunk, duration)
-        f.write(f"{idx+1}\n{fmt_time(st)} --> {fmt_time(en)}\n{text}\n\n")
+        f.write(f"Dialogue: 0,{fmt_ass_time(st)},{fmt_ass_time(en)},Default,,0,0,0,,{text}\n")
 
-STYLE = (
-    "FontName=Noto Sans Devanagari,"
-    "FontSize=24,"
-    "Bold=1,"
-    "PrimaryColour=&H0000FFFF,"
-    "OutlineColour=&H00000000,"
-    "BorderStyle=1,"
-    "Outline=4,"
-    "Shadow=2,"
-    "Alignment=5,"
-    "MarginV=40"
-)
-
-# 7. Final video render (Moving AI scenes + Hindi voice + Bold yellow captions)
+# 7. Final video render
 subprocess.run([
     "ffmpeg", "-y",
     "-i", "assets/merged_bg.mp4",
     "-i", AUDIO_FILE,
     "-t", str(duration),
-    "-vf", f"subtitles={SRT_FILE}:force_style='{STYLE}'",
+    "-vf", f"ass={ASS_FILE}",
     "-c:v", "libx264", "-preset", "fast", "-crf", "23",
     "-c:a", "aac", "-b:a", "192k",
     "-pix_fmt", "yuv420p",
     "final_reel.mp4"
 ], check=True)
 
-print("Done! AI scenes + motion + Hindi voice + yellow captions ready.")
+print("Done! Fixed AI scenes + center Hindi ASS captions ready.")

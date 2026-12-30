@@ -18,7 +18,7 @@ jobs:
           python-version: '3.12'
 
       - name: FFmpeg and Hindi Font Install
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-deva
 
       - name: Libraries Install
         run: pip install -r requirements.txt
