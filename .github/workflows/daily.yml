@@ -1,0 +1,37 @@
+name: Daily Auto Reel
+
+on:
+  schedule:
+    - cron: '30 3 * * *'   # Roz subah 9:00 AM IST
+  workflow_dispatch:        # Manually chalane ka button
+
+jobs:
+  make-video:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code Checkout
+        uses: actions/checkout@v4
+
+      - name: Python Setup
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: FFmpeg Install
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Libraries Install
+        run: pip install -r requirements.txt
+
+      - name: Reel Generate
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python make_reel.py
+
+      - name: Save Video Output
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-reel
+          path: |
+            final_reel.mp4
+            post_info.txt
