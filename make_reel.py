@@ -1,77 +1,115 @@
 import os
-import json
+import re
 import asyncio
 import subprocess
-from google import genai
 import edge_tts
+from google import genai
 
-# Apni Gemini API key yahan environment variable se lega
-API_KEY = os.environ.get("GEMINI_API_KEY")
-if not API_KEY:
-    raise ValueError("GEMINI_API_KEY set nahi hai!")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+if not GEMINI_API_KEY:
+    raise ValueError("GEMINI_API_KEY missing hai!")
 
-client = genai.Client(api_key=API_KEY)
+client = genai.Client(api_key=GEMINI_API_KEY)
 
-print("1/4: Gemini se topic aur Hindi script likhwa rahe hain...")
+# 1. Gemini se 40-50 second ki engaging Devanagari Hindi script banwayein
 prompt = """
-Ek trending aur interesting Hindi Fact par YouTube Short / Instagram Reel ke liye content do.
-Sirf valid JSON format mein reply karo, koi extra text mat likho:
-{
-  "title": "Catchy Hindi/Hinglish title (60 char ke andar)",
-  "script": "30 second ki natural Hindi voiceover script, sirf bolne wala text, koi emoji ya bracket nahi",
-  "hashtags": "#shorts #facts #hindi #viral #knowledge"
-}
+Ek viral YouTube Short / Instagram Reel ke liye ek anokha aur dilchasp fact script likho.
+Rules:
+1. Length: 90 se 115 words (taaki bolne mein lagbhag 40 se 50 seconds lagen).
+2. Script bilkul saaf Devanagari Hindi (हिंदी) mein ho taaki voice natural aaye.
+3. Shuruat ek strong hook se karo aur end mein follow/subscribe karne ki chhoti line rakho.
+4. Response sirf is exact format mein do:
+
+TITLE: <Hinglish ya Hindi mein catchy title>
+HASHTAGS: #shorts #facts #hindi #viral #knowledge
+SCRIPT: <poora Devanagari Hindi script ek hi paragraph mein bina emojis ke>
 """
+
 response = client.models.generate_content(
-    model="gemini-3.5-flash-lite",
-    contents=prompt
+    model="gemini-2.5-flash",
+    contents=prompt,
+)
+raw_text = response.text.strip()
+
+with open("post_info.txt", "w", encoding="utf-8") as f:
+    f.write(raw_text)
+
+script_match = re.search(r"SCRIPT:\s*(.+)", raw_text, re.DOTALL)
+script = script_match.group(1).strip() if script_match else raw_text
+script = script.replace("\n", " ").strip()
+
+print("Script ready:", script[:80], "...")
+
+# 2. Edge-TTS se natural Hindi awaaz + exact word/sentence timing (subtitles.vtt)
+VOICE = "hi-IN-MadhurNeural"
+AUDIO_FILE = "voice.mp3"
+VTT_FILE = "subtitles.vtt"
+
+async def generate_voice_and_subs():
+    communicate = edge_tts.Communicate(script, VOICE, rate="+5%")
+    submaker = edge_tts.SubMaker()
+    with open(AUDIO_FILE, "wb") as f:
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                f.write(chunk["data"])
+            elif chunk["type"] == "WordBoundary":
+                submaker.feed(chunk)
+    with open(VTT_FILE, "w", encoding="utf-8") as f:
+        f.write(submaker.get_srt())
+
+asyncio.run(generate_voice_and_subs())
+
+# 3. Audio length nikalna
+dur_cmd = [
+    "ffprobe", "-v", "error",
+    "-show_entries", "format=duration",
+    "-of", "default=noprint_wrappers=1:nokey=1",
+    AUDIO_FILE
+]
+duration = float(subprocess.check_output(dur_cmd).decode().strip())
+print(f"Audio duration: {duration:.2f} sec")
+
+# 4. Trending styled SRT -> ASS subtitle styling (bada font, bold, black outline)
+STYLE = (
+    "FontName=Noto Sans Devanagari,"
+    "FontSize=20,"
+    "Bold=1,"
+    "PrimaryColour=&H0000FFFF,"   # Bright Yellow text
+    "OutlineColour=&H00000000,"   # Black border
+    "BorderStyle=1,"
+    "Outline=3,"
+    "Shadow=1,"
+    "Alignment=2,"                # Bottom-center
+    "MarginV=180"                 # Thoda upar taaki Shorts UI se na chhupe
 )
 
-raw = response.text.strip()
-if raw.startswith("```"):
-    raw = raw.split("```")[1]
-    if raw.startswith("json"):
-        raw = raw[4:]
-data = json.loads(raw.strip())
-
-title = data["title"]
-script_text = data["script"]
-hashtags = data["hashtags"]
-
-print(f"Title: {title}")
-
-# Title & hashtags save karein
-with open("post_info.txt", "w", encoding="utf-8") as f:
-    f.write(f"TITLE:\n{title}\n\nHASHTAGS:\n{hashtags}\n\nSCRIPT:\n{script_text}\n")
-
-print("2/4: Edge-TTS se Hindi voiceover bana rahe hain...")
-async def generate_voice():
-    communicate = edge_tts.Communicate(script_text, voice="hi-IN-MadhurNeural")
-    await communicate.save("voice.mp3")
-
-asyncio.run(generate_voice())
-
-print("3/4: Audio length check kar rahe hain...")
-dur_out = subprocess.check_output([
-    "ffprobe", "-v", "error", "-show_entries", "format=duration",
-    "-of", "default=noprint_wrappers=1:nokey=1", "voice.mp3"
-]).decode().strip()
-duration = str(round(float(dur_out) + 0.5, 2))
-
-print(f"4/4: FFmpeg se final_reel.mp4 ({duration}s) bana rahe hain...")
+# Agar folder mein bg.mp4 ho to use karein, warna animated dark gradient background
 if os.path.exists("bg.mp4"):
-    cmd = [
-        "ffmpeg", "-y", "-stream_loop", "-1", "-i", "bg.mp4", "-i", "voice.mp3",
-        "-t", duration, "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
-        "-c:v", "libx264", "-preset", "fast", "-c:a", "aac", "-shortest", "final_reel.mp4"
-    ]
+    bg_input = ["-stream_loop", "-1", "-i", "bg.mp4"]
+    vf_filter = (
+        f"scale=1080:1920:force_original_aspect_ratio=increase,"
+        f"crop=1080:1920,"
+        f"eq=brightness=-0.15,"
+        f"subtitles={VTT_FILE}:force_style='{STYLE}'"
+    )
 else:
-    # Agar bg.mp4 nahi hai to clean dark-blue vertical background khud banayega
-    cmd = [
-        "ffmpeg", "-y", "-f", "lavfi", "-i", f"color=c=#0f172a:s=1080x1920:d={duration}:r=30",
-        "-i", "voice.mp3", "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-shortest", "final_reel.mp4"
+    bg_input = [
+        "-f", "lavfi",
+        "-i", f"gradients=s=1080x1920:d={duration}:c0=#0f0c29:c1=#302b63:c2=#24243e:speed=0.03:type=linear"
     ]
+    vf_filter = f"subtitles={VTT_FILE}:force_style='{STYLE}'"
+
+cmd = [
+    "ffmpeg", "-y",
+    *bg_input,
+    "-i", AUDIO_FILE,
+    "-t", str(duration),
+    "-vf", vf_filter,
+    "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+    "-c:a", "aac", "-b:a", "192k",
+    "-pix_fmt", "yuv420p",
+    "final_reel.mp4"
+]
 
 subprocess.run(cmd, check=True)
-print("DONE! Aapka video 'final_reel.mp4' aur info 'post_info.txt' ready hai.")
+print("Done! final_reel.mp4 ban gaya hai.")
