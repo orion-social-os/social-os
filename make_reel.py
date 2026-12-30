@@ -42,7 +42,7 @@ Rules:
 - Har scene ki "image_prompt" pichhle scene se bilkul ALAG aur us line ke exact meaning ke anusaar ho (jaise agar raja bola to raja, agar space bola to planet).
 """
 
-MODELS_TO_TRY = ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]
+MODELS_TO_TRY = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
 response = None
 last_err = None
 for m in MODELS_TO_TRY:
