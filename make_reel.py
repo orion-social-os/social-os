@@ -1,6 +1,9 @@
 import os
 import re
+import json
 import asyncio
+import urllib.parse
+import urllib.request
 import subprocess
 import edge_tts
 from google import genai
@@ -11,56 +14,86 @@ if not GEMINI_API_KEY:
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-# 1. Gemini se 40-50 second ki engaging Devanagari Hindi script banwayein
+# 1. Gemini se 5 scenes ka Hindi script + AI image prompt JSON me mangwayein
 prompt = """
-Ek viral YouTube Short / Instagram Reel ke liye ek anokha aur dilchasp fact script likho.
-Rules:
-1. Length: 90 se 115 words (taaki bolne mein lagbhag 40 se 50 seconds lagen).
-2. SCRIPT sirf aur sirf shuddh Devanagari lipi (हिंदी अक्षर, jaise: क्या आपको पता है) mein likho. Hinglish ya English letters bilkul mat use karo.
-3. Shuruat ek strong hook se karo aur end mein follow/subscribe karne ki chhoti line rakho.
-4. Response sirf is exact format mein do:
+Ek viral YouTube Short / Instagram Reel ke liye ek rahasyamayi ya hairan kar dene wala fact/history topic chuno.
+Strict JSON format me hi jawab do (koi extra text ya markdown backticks mat lagana):
 
-TITLE: <Hinglish ya Hindi mein catchy title>
-HASHTAGS: #shorts #facts #hindi #viral #knowledge
-SCRIPT: <poora Devanagari Hindi script ek hi paragraph mein bina emojis ke>
+{
+  "title": "Catchy Hindi ya Hinglish Title (max 60 chars)",
+  "hashtags": "#shorts #facts #hindi #history #viral #knowledge",
+  "scenes": [
+    {
+      "text": "Shuddh Devanagari Hindi line (lagbhag 18-22 words)",
+      "image_prompt": "Detailed cinematic realistic English prompt for 9:16 vertical AI image, dramatic lighting, ultra detailed, 8k, no text"
+    }
+  ]
+}
+
+Rules:
+- Total exactly 5 scenes hon.
+- Har scene ki "text" sirf shuddh Devanagari Hindi lipi me ho (Hinglish ya English letters bilkul nahi).
+- Pehla scene strong hook ho aur 5va scene follow/subscribe CTA ke saath end ho.
+- Har scene ki "image_prompt" alag, realistic aur topic ke exact anusaar ho.
 """
 
 response = client.models.generate_content(
     model="gemini-3.5-flash-lite",
     contents=prompt,
 )
-raw_text = response.text.strip()
+
+raw = response.text.strip()
+raw = re.sub(r"^```(?:json)?\s*", "", raw)
+raw = re.sub(r"\s*```$", "", raw)
+data = json.loads(raw)
+
+title = data.get("title", "रोचक तथ्य")
+hashtags = data.get("hashtags", "#shorts #facts #hindi #viral")
+scenes = data["scenes"]
+full_script = " ".join(s["text"].strip() for s in scenes)
 
 with open("post_info.txt", "w", encoding="utf-8") as f:
-    f.write(raw_text)
+    f.write(f"TITLE:\n{title}\n\nHASHTAGS:\n{hashtags}\n\nSCRIPT:\n{full_script}\n")
 
-script_match = re.search(r"SCRIPT:\s*(.+)", raw_text, re.DOTALL)
-script = script_match.group(1).strip() if script_match else raw_text
-script = script.replace("\n", " ").strip()
+print(f"Topic ready: {title} ({len(scenes)} scenes)")
 
-print("Script ready:", script[:80], "...")
+# 2. Har scene ke liye Pollinations.ai se 9:16 AI image download karna (0 API Key)
+os.makedirs("assets", exist_ok=True)
+image_files = []
 
-# 2. Edge-TTS se natural Hindi awaaz + retry & fallback voice
+for i, sc in enumerate(scenes):
+    img_path = f"assets/scene_{i+1}.jpg"
+    img_prompt = sc["image_prompt"] + ", vertical portrait 9:16, cinematic, photorealistic, high contrast, no text, no watermark"
+    encoded = urllib.parse.quote(img_prompt)
+    url = f"https://image.pollinations.ai/prompt/{encoded}?width=1080&height=1920&nologo=true&seed={1000+i}"
+    print(f"Downloading AI image {i+1}/{len(scenes)}...")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp, open(img_path, "wb") as out:
+            out.write(resp.read())
+        if os.path.getsize(img_path) < 5000:
+            raise ValueError("Image chhoti/invalid hai")
+    except Exception as e:
+        print(f"Image {i+1} retry/fallback error: {e}")
+        # Fallback solid dark image taaki workflow na ruke
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=#111122:s=1080x1920:d=1",
+            "-frames:v", "1", img_path
+        ], check=True)
+    image_files.append(img_path)
+
+# 3. Edge-TTS se natural Hindi voiceover (retry + fallback voice)
 VOICES = ["hi-IN-MadhurNeural", "hi-IN-SwaraNeural"]
 AUDIO_FILE = "voice.mp3"
-VTT_FILE = "subtitles.vtt"
 
-async def generate_voice_and_subs():
+async def generate_voice():
     last_err = None
     for voice in VOICES:
         for attempt in range(1, 3):
             try:
                 print(f"Trying voice: {voice} (attempt {attempt})...")
-                communicate = edge_tts.Communicate(script, voice, rate="+5%")
-                submaker = edge_tts.SubMaker()
-                with open(AUDIO_FILE, "wb") as f:
-                    async for chunk in communicate.stream():
-                        if chunk["type"] == "audio":
-                            f.write(chunk["data"])
-                        elif chunk["type"] == "WordBoundary":
-                            submaker.feed(chunk)
-                with open(VTT_FILE, "w", encoding="utf-8") as f:
-                    f.write(submaker.get_srt())
+                communicate = edge_tts.Communicate(full_script, voice, rate="+5%")
+                await communicate.save(AUDIO_FILE)
                 if os.path.exists(AUDIO_FILE) and os.path.getsize(AUDIO_FILE) > 1000:
                     print(f"Voice generated with {voice}!")
                     return
@@ -70,9 +103,9 @@ async def generate_voice_and_subs():
                 await asyncio.sleep(3)
     raise RuntimeError(f"Saari voices fail ho gayin: {last_err}")
 
-asyncio.run(generate_voice_and_subs())
+asyncio.run(generate_voice())
 
-# 3. Audio length nikalna
+# 4. Audio duration nikalna
 dur_cmd = [
     "ffprobe", "-v", "error",
     "-show_entries", "format=duration",
@@ -80,49 +113,91 @@ dur_cmd = [
     AUDIO_FILE
 ]
 duration = float(subprocess.check_output(dur_cmd).decode().strip())
-print(f"Audio duration: {duration:.2f} sec")
+scene_dur = duration / len(image_files)
+print(f"Total audio: {duration:.2f}s | Each scene: {scene_dur:.2f}s")
 
-# 4. Trending styled SRT -> ASS subtitle styling (bada font, bold, black outline)
-STYLE = (
-    "FontName=Noto Sans Devanagari,"
-    "FontSize=20,"
-    "Bold=1,"
-    "PrimaryColour=&H0000FFFF,"   # Bright Yellow text
-    "OutlineColour=&H00000000,"   # Black border
-    "BorderStyle=1,"
-    "Outline=3,"
-    "Shadow=1,"
-    "Alignment=2,"                # Bottom-center
-    "MarginV=180"                 # Thoda upar taaki Shorts UI se na chhupe
-)
+# 5. Har AI image ko moving zoom-in video clip (Ken Burns effect) me badalna
+clip_files = []
+fps = 25
+frames = max(int(scene_dur * fps), 25)
 
-# Agar folder mein bg.mp4 ho to use karein, warna animated dark gradient background
-if os.path.exists("bg.mp4"):
-    bg_input = ["-stream_loop", "-1", "-i", "bg.mp4"]
-    vf_filter = (
+for i, img in enumerate(image_files):
+    clip_path = f"assets/clip_{i+1}.mp4"
+    # Alternate zoom-in / slight zoom-out effect
+    if i % 2 == 0:
+        z_expr = f"min(zoom+0.0008,1.15)"
+    else:
+        z_expr = f"if(eq(on,1),1.15,max(zoom-0.0008,1.0))"
+    vf = (
         f"scale=1080:1920:force_original_aspect_ratio=increase,"
         f"crop=1080:1920,"
-        f"eq=brightness=-0.15,"
-        f"subtitles={VTT_FILE}:force_style='{STYLE}'"
+        f"zoompan=z='{z_expr}':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps},"
+        f"eq=brightness=-0.06:contrast=1.08"
     )
-else:
-    bg_input = [
-        "-f", "lavfi",
-        "-i", f"gradients=s=1080x1920:d={duration}:c0=#0f0c29:c1=#302b63:c2=#24243e:speed=0.03:type=linear"
-    ]
-    vf_filter = f"subtitles={VTT_FILE}:force_style='{STYLE}'"
+    subprocess.run([
+        "ffmpeg", "-y", "-loop", "1", "-i", img,
+        "-vf", vf,
+        "-t", f"{scene_dur:.3f}",
+        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+        clip_path
+    ], check=True)
+    clip_files.append(clip_path)
 
-cmd = [
+# Saari clips ko jorna
+with open("assets/concat.txt", "w", encoding="utf-8") as f:
+    for c in clip_files:
+        f.write(f"file '{os.path.abspath(c)}'\n")
+
+subprocess.run([
+    "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "assets/concat.txt",
+    "-c", "copy", "assets/merged_bg.mp4"
+], check=True)
+
+# 6. Guaranteed Hindi Subtitles (Har 4 words ka trending yellow caption)
+SRT_FILE = "subtitles.srt"
+
+def fmt_time(sec):
+    h = int(sec // 3600)
+    m = int((sec % 3600) // 60)
+    s = int(sec % 60)
+    ms = int((sec - int(sec)) * 1000)
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+words = full_script.split()
+chunk_size = 4
+chunks = [" ".join(words[i:i+chunk_size]) for i in range(0, len(words), chunk_size)]
+t_per_chunk = duration / max(len(chunks), 1)
+
+with open(SRT_FILE, "w", encoding="utf-8") as f:
+    for idx, text in enumerate(chunks):
+        st = idx * t_per_chunk
+        en = min((idx + 1) * t_per_chunk, duration)
+        f.write(f"{idx+1}\n{fmt_time(st)} --> {fmt_time(en)}\n{text}\n\n")
+
+STYLE = (
+    "FontName=Noto Sans Devanagari,"
+    "FontSize=24,"
+    "Bold=1,"
+    "PrimaryColour=&H0000FFFF,"
+    "OutlineColour=&H00000000,"
+    "BorderStyle=1,"
+    "Outline=4,"
+    "Shadow=2,"
+    "Alignment=5,"
+    "MarginV=40"
+)
+
+# 7. Final video render (Moving AI scenes + Hindi voice + Bold yellow captions)
+subprocess.run([
     "ffmpeg", "-y",
-    *bg_input,
+    "-i", "assets/merged_bg.mp4",
     "-i", AUDIO_FILE,
     "-t", str(duration),
-    "-vf", vf_filter,
+    "-vf", f"subtitles={SRT_FILE}:force_style='{STYLE}'",
     "-c:v", "libx264", "-preset", "fast", "-crf", "23",
     "-c:a", "aac", "-b:a", "192k",
     "-pix_fmt", "yuv420p",
     "final_reel.mp4"
-]
+], check=True)
 
-subprocess.run(cmd, check=True)
-print("Done! final_reel.mp4 ban gaya hai.")
+print("Done! AI scenes + motion + Hindi voice + yellow captions ready.")
