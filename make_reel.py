@@ -42,10 +42,24 @@ Rules:
 - Har scene ki "image_prompt" pichhle scene se bilkul ALAG aur us line ke exact meaning ke anusaar ho (jaise agar raja bola to raja, agar space bola to planet).
 """
 
-response = client.models.generate_content(
-    model="gemini-3.5-flash-lite",
-    contents=prompt,
-)
+MODELS_TO_TRY = ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]
+response = None
+last_err = None
+for m in MODELS_TO_TRY:
+    for attempt in range(1, 3):
+        try:
+            print(f"Generating script with {m} (attempt {attempt})...")
+            response = client.models.generate_content(model=m, contents=prompt)
+            if response and response.text:
+                break
+        except Exception as e:
+            last_err = e
+            print(f"Model {m} attempt {attempt} failed: {e}")
+            time.sleep(5)
+    if response and response.text:
+        break
+if not response or not response.text:
+    raise RuntimeError(f"All Gemini models failed: {last_err}")
 
 raw = response.text.strip()
 raw = re.sub(r"^```(?:json)?\s*", "", raw)
