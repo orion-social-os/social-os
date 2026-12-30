@@ -17,29 +17,30 @@ if not GEMINI_API_KEY:
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-# 1. Gemini se Viral Short Topic (Real Fact/Science/Mystery/Psychology) + 5 Scenes
+# 1. Gemini se Viral High-Retention Short Script (12 Fast Scenes)
 prompt = """
-Ek viral YouTube Short / Instagram Reel ke liye ek hairan kar dene wala REAL topic chuno (Science, Space, Human Psychology, Ancient Mystery, ya Unbelievable World Facts me se koi ek).
+Ek viral YouTube Short / Instagram Reel ke liye ek hairan kar dene wala REAL topic chuno (Space, Human Psychology, Ancient Mystery, Science, ya Shocking World Facts me se koi ek).
 Strict JSON format me hi jawab do (koi extra text ya markdown backticks mat lagana):
 
 {
-  "title": "Catchy Hindi ya Hinglish Title (max 60 chars)",
+  "title": "Catchy Hindi ya Hinglish Title (max 55 chars)",
   "category": "mystery | science | psychology | space | fact",
   "hashtags": "#shorts #facts #hindi #viral #knowledge #mystery",
   "scenes": [
     {
-      "text": "Shuddh Devanagari Hindi line (lagbhag 16-20 words)",
+      "text": "Chhoti aur dumdaar Shuddh Devanagari Hindi line (lagbhag 7-10 words)",
       "image_prompt": "Detailed cinematic realistic English prompt for 9:16 vertical AI image, dramatic lighting, ultra detailed, 8k, no text"
     }
   ]
 }
 
-Rules:
-- Total exactly 5 scenes hon.
+Viral Rules:
+- Total exactly 12 scenes hon (har scene 1 chhoti line, taaki har 3-4 second me naya scene aaye aur retention high rahe).
+- Scene 1: Zabardast scroll-stopping HOOK (sawal ya shocking daava).
+- Scene 12: Quick Follow/Subscribe CTA.
 - Har scene ki "text" sirf shuddh Devanagari Hindi lipi me ho (Hinglish ya English letters bilkul nahi).
-- Story me jis jagah, vyakti, grah, ya ghatna ka zikr ho, uska ASLI NAAM aur SAAL zaroor batao (adhoore ya jhoothe daave bilkul nahi).
-- Pehla scene zabardast hook ho aur 5va scene follow/subscribe CTA ke saath end ho.
-- Har scene ki "image_prompt" pichhle scene se bilkul ALAG aur us line ke exact meaning ke anusaar ho (jaise agar raja bola to raja, agar space bola to planet).
+- Story me jis jagah, vyakti, grah, ya ghatna ka zikr ho, uska ASLI NAAM aur SAAL zaroor batao.
+- Har scene ki "image_prompt" pichhle scene se bilkul ALAG aur us line ke exact meaning ke anusaar ho.
 """
 
 MODELS_TO_TRY = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
@@ -48,7 +49,7 @@ last_err = None
 for m in MODELS_TO_TRY:
     for attempt in range(1, 3):
         try:
-            print(f"Generating script with {m} (attempt {attempt})...")
+            print(f"Generating 12-scene viral script with {m} (attempt {attempt})...")
             response = client.models.generate_content(model=m, contents=prompt)
             if response and response.text:
                 break
@@ -58,6 +59,7 @@ for m in MODELS_TO_TRY:
             time.sleep(5)
     if response and response.text:
         break
+
 if not response or not response.text:
     raise RuntimeError(f"All Gemini models failed: {last_err}")
 
@@ -77,7 +79,7 @@ with open("post_info.txt", "w", encoding="utf-8") as f:
 
 print(f"Topic ready: {title} | Category: {category} | Scenes: {len(scenes)}")
 
-# 2. Har scene ke liye ALAG AI image (Model rotation + 10s delay + retry)
+# 2. Har scene ke liye Pollinations.ai se AI image (model rotation + retry)
 os.makedirs("assets", exist_ok=True)
 image_files = []
 last_good_img = None
@@ -89,31 +91,28 @@ for i, sc in enumerate(scenes):
     encoded = urllib.parse.quote(img_prompt)
 
     success = False
-    for attempt in range(1, 4):
+    for attempt in range(1, 3):
         model_choice = models[(i + attempt) % len(models)]
         seed = random.randint(10000, 99999)
         url = f"https://image.pollinations.ai/prompt/{encoded}?width=1080&height=1920&nologo=true&model={model_choice}&seed={seed}"
         try:
             print(f"Downloading AI image {i+1}/{len(scenes)} (model={model_choice}, attempt={attempt})...")
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
-            with urllib.request.urlopen(req, timeout=75) as resp, open(img_path, "wb") as out:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=60) as resp, open(img_path, "wb") as out:
                 out.write(resp.read())
-            if os.path.getsize(img_path) >= 15000:
+            if os.path.getsize(img_path) >= 12000:
                 success = True
                 last_good_img = img_path
                 break
-            else:
-                raise ValueError("Image size bahut chhota hai")
         except Exception as e:
             print(f"Image {i+1} attempt {attempt} failed: {e}")
-            time.sleep(8)
+            time.sleep(5)
 
     if not success:
         if last_good_img:
-            print(f"Fallback: reusing previous image for scene {i+1}")
+            print(f"Fallback: reusing previous good image for scene {i+1}")
             shutil.copy(last_good_img, img_path)
         else:
-            print(f"Fallback: generating gradient image for scene {i+1}")
             subprocess.run([
                 "ffmpeg", "-y", "-f", "lavfi",
                 "-i", "gradients=s=1080x1920:d=1:c0=#0f0c29:c1=#302b63:c2=#24243e:speed=0.01",
@@ -122,9 +121,9 @@ for i, sc in enumerate(scenes):
 
     image_files.append(img_path)
     if i < len(scenes) - 1:
-        time.sleep(10)  # Rate-limit se bachne ke liye 10 second break
+        time.sleep(4)
 
-# 3. Edge-TTS se natural Hindi voiceover
+# 3. Edge-TTS se energetic Hindi voiceover (thodi fast speed for high retention)
 VOICES = ["hi-IN-SwaraNeural", "hi-IN-MadhurNeural"]
 AUDIO_FILE = "voice.mp3"
 
@@ -134,7 +133,7 @@ async def generate_voice():
         for attempt in range(1, 3):
             try:
                 print(f"Trying voice: {voice} (attempt {attempt})...")
-                communicate = edge_tts.Communicate(full_script, voice, rate="+6%")
+                communicate = edge_tts.Communicate(full_script, voice, rate="+10%")
                 await communicate.save(AUDIO_FILE)
                 if os.path.exists(AUDIO_FILE) and os.path.getsize(AUDIO_FILE) > 1000:
                     print(f"Voice generated with {voice}!")
@@ -147,7 +146,7 @@ async def generate_voice():
 
 asyncio.run(generate_voice())
 
-# 4. Audio duration nikalna
+# 4. Audio duration & fast scene duration
 dur_cmd = [
     "ffprobe", "-v", "error",
     "-show_entries", "format=duration",
@@ -158,22 +157,32 @@ duration = float(subprocess.check_output(dur_cmd).decode().strip())
 scene_dur = duration / len(image_files)
 print(f"Total audio: {duration:.2f}s | Each scene: {scene_dur:.2f}s")
 
-# 5. Moving Zoom-in / Zoom-out clips + watermark crop
+# 5. 4-Way Dynamic Camera Motion (Zoom In, Zoom Out, Pan Left, Pan Right)
 clip_files = []
 fps = 25
 frames = max(int(scene_dur * fps), 25)
 
 for i, img in enumerate(image_files):
     clip_path = f"assets/clip_{i+1}.mp4"
-    if i % 2 == 0:
-        z_expr = "min(zoom+0.0010,1.18)"
+    mode = i % 4
+    if mode == 0:
+        # Fast Zoom-In
+        zp = f"zoompan=z='min(zoom+0.0018,1.22)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps}"
+    elif mode == 1:
+        # Zoom-Out
+        zp = f"zoompan=z='if(eq(on,1),1.22,max(zoom-0.0018,1.0))':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps}"
+    elif mode == 2:
+        # Pan Left -> Right
+        zp = f"zoompan=z='1.15':d={frames}:x='(iw-iw/zoom)*(on/{frames})':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps}"
     else:
-        z_expr = "if(eq(on,1),1.18,max(zoom-0.0010,1.0))"
+        # Pan Right -> Left
+        zp = f"zoompan=z='1.15':d={frames}:x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps}"
+
     vf = (
         f"scale=1200:2133:force_original_aspect_ratio=increase,"
         f"crop=1080:1920:(iw-1080)/2:(ih-1920)/2-50,"
-        f"zoompan=z='{z_expr}':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps},"
-        f"eq=brightness=-0.05:contrast=1.10:saturation=1.08"
+        f"{zp},"
+        f"eq=brightness=-0.05:contrast=1.12:saturation=1.10"
     )
     subprocess.run([
         "ffmpeg", "-y", "-loop", "1", "-i", img,
@@ -193,14 +202,14 @@ subprocess.run([
     "-c", "copy", "assets/merged_bg.mp4"
 ], check=True)
 
-# 6. Dynamic Subtitle Themes (Har video me alag-alag professional rang/style)
+# 6. Dynamic Subtitle Themes (Har video me naya rang/style)
 ASS_FILE = "subtitles.ass"
 
 THEMES = [
-    {"name": "Gold Cinematic", "primary": "&H0000D7FF", "outline": "&H00000000", "back": "&H80000000", "border": 1, "outline_w": 5, "font_size": 66},
-    {"name": "Neon Cyan",      "primary": "&H00FFFF00", "outline": "&H00101010", "back": "&H80000000", "border": 1, "outline_w": 5, "font_size": 64},
-    {"name": "Mystery Orange", "primary": "&H000066FF", "outline": "&H00000000", "back": "&H80000000", "border": 1, "outline_w": 5, "font_size": 66},
-    {"name": "Clean Box",      "primary": "&H00FFFFFF", "outline": "&H00000000", "back": "&HAA000000", "border": 3, "outline_w": 4, "font_size": 62},
+    {"name": "Gold Cinematic", "primary": "&H0000D7FF", "outline": "&H00000000", "back": "&H80000000", "border": 1, "outline_w": 5, "font_size": 68},
+    {"name": "Neon Cyan",      "primary": "&H00FFFF00", "outline": "&H00101010", "back": "&H80000000", "border": 1, "outline_w": 5, "font_size": 66},
+    {"name": "Mystery Orange", "primary": "&H000066FF", "outline": "&H00000000", "back": "&H80000000", "border": 1, "outline_w": 5, "font_size": 68},
+    {"name": "Clean Box",      "primary": "&H00FFFFFF", "outline": "&H00000000", "back": "&HAA000000", "border": 3, "outline_w": 4, "font_size": 64},
 ]
 theme = random.choice(THEMES)
 print(f"Selected Subtitle Theme: {theme['name']}")
@@ -213,7 +222,7 @@ def fmt_ass_time(sec):
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 words = full_script.split()
-chunk_size = 4
+chunk_size = 3
 chunks = [" ".join(words[i:i+chunk_size]) for i in range(0, len(words), chunk_size)]
 t_per_chunk = duration / max(len(chunks), 1)
 
@@ -250,4 +259,4 @@ subprocess.run([
     "final_reel.mp4"
 ], check=True)
 
-print("Done! Upgraded AI scenes + dynamic subtitle theme ready.")
+print("Done! High-retention 12-scene viral reel ready.")
