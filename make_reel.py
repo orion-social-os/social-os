@@ -16,7 +16,7 @@ prompt = """
 Ek viral YouTube Short / Instagram Reel ke liye ek anokha aur dilchasp fact script likho.
 Rules:
 1. Length: 90 se 115 words (taaki bolne mein lagbhag 40 se 50 seconds lagen).
-2. Script bilkul saaf Devanagari Hindi (हिंदी) mein ho taaki voice natural aaye.
+2. SCRIPT sirf aur sirf shuddh Devanagari lipi (हिंदी अक्षर, jaise: क्या आपको पता है) mein likho. Hinglish ya English letters bilkul mat use karo.
 3. Shuruat ek strong hook se karo aur end mein follow/subscribe karne ki chhoti line rakho.
 4. Response sirf is exact format mein do:
 
@@ -40,22 +40,35 @@ script = script.replace("\n", " ").strip()
 
 print("Script ready:", script[:80], "...")
 
-# 2. Edge-TTS se natural Hindi awaaz + exact word/sentence timing (subtitles.vtt)
-VOICE = "hi-IN-MadhurNeural"
+# 2. Edge-TTS se natural Hindi awaaz + retry & fallback voice
+VOICES = ["hi-IN-MadhurNeural", "hi-IN-SwaraNeural"]
 AUDIO_FILE = "voice.mp3"
 VTT_FILE = "subtitles.vtt"
 
 async def generate_voice_and_subs():
-    communicate = edge_tts.Communicate(script, VOICE, rate="+5%")
-    submaker = edge_tts.SubMaker()
-    with open(AUDIO_FILE, "wb") as f:
-        async for chunk in communicate.stream():
-            if chunk["type"] == "audio":
-                f.write(chunk["data"])
-            elif chunk["type"] == "WordBoundary":
-                submaker.feed(chunk)
-    with open(VTT_FILE, "w", encoding="utf-8") as f:
-        f.write(submaker.get_srt())
+    last_err = None
+    for voice in VOICES:
+        for attempt in range(1, 3):
+            try:
+                print(f"Trying voice: {voice} (attempt {attempt})...")
+                communicate = edge_tts.Communicate(script, voice, rate="+5%")
+                submaker = edge_tts.SubMaker()
+                with open(AUDIO_FILE, "wb") as f:
+                    async for chunk in communicate.stream():
+                        if chunk["type"] == "audio":
+                            f.write(chunk["data"])
+                        elif chunk["type"] == "WordBoundary":
+                            submaker.feed(chunk)
+                with open(VTT_FILE, "w", encoding="utf-8") as f:
+                    f.write(submaker.get_srt())
+                if os.path.exists(AUDIO_FILE) and os.path.getsize(AUDIO_FILE) > 1000:
+                    print(f"Voice generated with {voice}!")
+                    return
+            except Exception as e:
+                last_err = e
+                print(f"Failed ({voice}, attempt {attempt}): {e}")
+                await asyncio.sleep(3)
+    raise RuntimeError(f"Saari voices fail ho gayin: {last_err}")
 
 asyncio.run(generate_voice_and_subs())
 
