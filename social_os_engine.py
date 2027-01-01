@@ -1,6 +1,8 @@
 import os
 import json
+import time
 import urllib.request
+import urllib.error
 from datetime import datetime
 
 SUPABASE_URL = "https://tcolfrcsmdhonnztkqow.supabase.co"
@@ -24,21 +26,40 @@ def sb_request(path, method="GET", data=None):
 def call_gemini(prompt):
     if not GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY environment variable is missing.")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={GEMINI_API_KEY}"
+
+    models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"]
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json"}
     }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST"
-    )
-    with urllib.request.urlopen(req) as resp:
-        out = json.loads(resp.read().decode("utf-8"))
-        text = out["candidates"][0]["content"]["parts"][0]["text"]
-        return json.loads(text)
+    data_bytes = json.dumps(payload).encode("utf-8")
+    last_err = ""
+
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+        for attempt in range(2):
+            try:
+                print(f"Trying {model} (attempt {attempt + 1})...")
+                req = urllib.request.Request(
+                    url,
+                    data=data_bytes,
+                    headers={"Content-Type": "application/json"},
+                    method="POST"
+                )
+                with urllib.request.urlopen(req, timeout=45) as resp:
+                    out = json.loads(resp.read().decode("utf-8"))
+                    text = out["candidates"][0]["content"]["parts"][0]["text"]
+                    return json.loads(text)
+            except urllib.error.HTTPError as e:
+                last_err = f"{model} HTTP {e.code}: {e.reason}"
+                print("Warning:", last_err)
+                time.sleep(3)
+            except Exception as e:
+                last_err = f"{model}: {str(e)}"
+                print("Warning:", last_err)
+                time.sleep(2)
+
+    raise RuntimeError(f"All models failed. Last error: {last_err}")
 
 def log_office(sender, role, message):
     try:
@@ -52,9 +73,9 @@ def log_office(sender, role, message):
 
 def run_pipeline():
     print("Social-OS 12-Agent Engine started at", datetime.now().isoformat())
-    pending = sb_request("video_queue?status=eq.pending&order=id.asc&limit=1")
+    pending = sb_request("video_queue?status=in.(pending,failed)&order=id.asc&limit=1")
     if not pending:
-        print("No pending video orders in queue.")
+        print("No pending/failed video orders in queue.")
         return
 
     order = pending[0]
@@ -94,7 +115,6 @@ Har agent ke liye niche diya gaya exact JSON banao (shuddh Hindi Devnagari me):
             "status": "ready_for_render"
         })
 
-        # Save detailed brief for make_reel.py
         with open("latest_video_brief.json", "w", encoding="utf-8") as f:
             json.dump(result, f, ensure_ascii=False, indent=2)
 
