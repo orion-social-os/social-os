@@ -240,6 +240,7 @@
     let roundIndex = 0;
     let cancelSpeechFlag = false;
     let autoTimer = null;
+    let isTalking = false;
 
     const grid = document.getElementById("agents-grid");
     const log = document.getElementById("chat-log");
@@ -284,9 +285,9 @@
       if (stEl) stEl.textContent = stateText || "तैयार";
       if (card) {
         card.classList.remove("emo-angry", "emo-happy", "emo-excited");
-        if (emo === "गुस्सा") card.classList.add("emo-angry");
-        if (emo === "खुश") card.classList.add("emo-happy");
-        if (emo === "उत्साहित") card.classList.add("emo-excited");
+        if (["गुस्सा", "नाराज़गी", "चिढ़ा हुआ"].includes(emo)) card.classList.add("emo-angry");
+        if (["खुश", "हँसी", "प्यार/तारीफ़"].includes(emo)) card.classList.add("emo-happy");
+        if (["उत्साहित", "मज़ाकिया"].includes(emo)) card.classList.add("emo-excited");
       }
     }
 
@@ -424,8 +425,8 @@
         btn.textContent = "ऑटो-गपशप: ON";
         btn.classList.add("live-on");
         autoTimer = setInterval(() => {
-          if (apiKey) bossSay("ऑफिस में आपस में अगले वीडियो की प्लानिंग और थोड़ी हल्की बातचीत करो");
-        }, 35000);
+          if (apiKey && !isTalking) autoTeamChatter();
+        }, 22000);
       }
     }
 
@@ -480,7 +481,70 @@
       throw new Error(lastErr);
     }
 
+
+    function pickRandomAgents(count = 3) {
+      const shuffled = [...agents].sort(() => Math.random() - 0.5);
+      return shuffled.slice(0, count);
+    }
+
+    async function autoTeamChatter() {
+      if (!apiKey || isTalking) return;
+      isTalking = true;
+      cancelSpeechFlag = false;
+      const picks = pickRandomAgents(3);
+      const moodThemes = [
+        "किसी एक बात पर हल्की बहस और नोंकझोंक करो",
+        "मज़ाकिया टांग-खिंचाई और हँसी-मज़ाक करो",
+        "आपस में दोस्ती, प्यार, या एक-दूसरे के काम की तारीफ़ करो",
+        "कोई एक एजेंट दूसरे से अचानक कोई दिलचस्प सवाल पूछे और बाकी रिएक्ट करें",
+        "कोई एक एजेंट काम के तनाव में थोड़ा गुस्सा हो और दूसरा उसे शांत करे"
+      ];
+      const theme = moodThemes[Math.floor(Math.random() * moodThemes.length)];
+      const directory = agents.map(a => `${a.name} (${a.role})`).join(", ");
+      const recent = chatMemory.slice(-10).join("\n");
+
+      const prompt = `
+Tum Social-OS AI Virtual Office ke asli insaan jaise employees ho.
+Team: ${directory}
+Abhi aapas me sirf ye log bolenge (EK-DUSRE KA NAAM LEKAR baat karo): ${picks.map(p => p.name).join(", ")}
+
+Aaj ka mood/topic: ${theme}
+Recent chat (repeat mat karna):
+${recent}
+
+STRICT RULES:
+- Boss (Ankit) ko beech me mat laao aur na unka koi fake message maano. Ye tum sabki aapsi live office baatcheet hai.
+- "Main aisa bana dunga", "main ye kar dunga", "main best karunga" jaise boring aur repeated dialogues BILKUL MAT BOLO.
+- Bilkul asli dost/colleagues ki tarah baat karo: hansi, mazak, halki ladai, gussa, pyar, tareef, sawal-jawab sab chalega.
+- Har line chhoti (1 sentence) aur punchy Hindi me ho.
+- emotion sirf inme se ek rakho: "सीरियस", "खुश", "उत्साहित", "गुस्सा", "हँसी", "मज़ाकिया", "प्यार/तारीफ़", "नाराज़गी"
+
+Reply strictly as JSON array:
+[{"name":"agent name","emotion":"हँसी","line":"line"}]
+`;
+      try {
+        const textOut = await callGemini(prompt);
+        let clean = textOut.replace(/```json|```/g, "").trim();
+        const s = clean.indexOf("[");
+        const e = clean.lastIndexOf("]");
+        if (s !== -1 && e !== -1) clean = clean.slice(s, e + 1);
+        const replies = JSON.parse(clean);
+        for (const r of replies) {
+          if (cancelSpeechFlag) break;
+          const ag = agents.find(a => a.name === r.name) || picks[0];
+          const emo = r.emotion || "हँसी";
+          addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, emo);
+          await speakAsync(ag, r.line, emo);
+        }
+      } catch (err) {
+        addMsg("सिस्टम", `ऑटो बातचीत में दिक्कत: ${err.message}`, "err");
+      } finally {
+        isTalking = false;
+      }
+    }
+
     async function bossSay(text, forcedPicks = null) {
+      isTalking = true;
       cancelSpeechFlag = false;
       addMsg("अंकित (Boss)", text, "boss", true, "boss");
       if (text.includes("लंच")) return setMode("lunch", true);
@@ -510,7 +574,8 @@ Ye agents jawab denge (SABHI ka jawab zaroori hai, ek bhi mat chhodna):
 ${picks.map(p => p.name).join(", ")}
 
 Har agent apne role aur mood ke hisaab se 1 chhoti natural, emotional Hindi line me jawab de.
-emotion sirf inme se ek rakho: "सीरियस", "खुश", "उत्साहित", "गुस्सा", "सोच रहा"
+IMPORTANT: "Main aisa bana dunga / main ye kar dunga" jaise boring aur repeated lines BILKUL mat bolo. Aapas me ek-dusre ka naam lekar natural insaan ki tarah hansi, gussa, mazak, tareef ya behas ke saath jawab do.
+emotion sirf inme se ek rakho: "सीरियस", "खुश", "उत्साहित", "गुस्सा", "हँसी", "मज़ाकिया", "प्यार/तारीफ़", "नाराज़गी"
 
 Reply strictly as JSON array:
 [{"name":"agent name","emotion":"खुश","line":"jawab"}]
@@ -532,6 +597,8 @@ Reply strictly as JSON array:
         }
       } catch (err) {
         addMsg("API Error", `जवाब नहीं मिल पाया: ${err.message}`, "err");
+      } finally {
+        isTalking = false;
       }
     }
 
