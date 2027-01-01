@@ -1,4 +1,4 @@
-name: Social-OS 12-Agent Engine
+name: Social-OS 12-Agent Engine & Video Maker
 
 on:
   workflow_dispatch:
@@ -15,7 +15,23 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run 12-Agent Engine
+      - name: Install FFmpeg, Hindi Fonts & Edge-TTS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          pip install edge-tts
+
+      - name: Run 12-Agent Brain (Script, Hook, SEO)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python social_os_engine.py
+
+      - name: Render Full-HD No-Watermark Video (make_reel.py)
+        run: python make_reel.py
+
+      - name: Upload Final Video for Download
+        if: hashFiles('output_reel.mp4') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: social-os-reel-video
+          path: output_reel.mp4
