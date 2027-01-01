@@ -107,6 +107,8 @@ Har agent ke liye niche diya gaya exact JSON banao (shuddh Hindi Devnagari me):
 """
     try:
         result = call_gemini(prompt)
+        if isinstance(result, list) and len(result) > 0:
+            result = result[0]
         sb_request(f"video_queue?id=eq.{oid}", method="PATCH", data={
             "hook": result.get("hook", ""),
             "script": result.get("script", ""),
