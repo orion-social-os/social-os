@@ -35,8 +35,8 @@ def log_office(sender, role, message):
         print(f"Log warning: {e}")
 
 async def generate_voice(text, output_path="voice.mp3", voice="hi-IN-MadhurNeural"):
-    print(f"Generating Hindi voiceover with {voice}...")
-    communicate = edge_tts.Communicate(text, voice, rate="+5%")
+    print(f"Generating dramatic Hindi voiceover with {voice}...")
+    communicate = edge_tts.Communicate(text, voice, rate="+8%", pitch="-4Hz")
     await communicate.save(output_path)
 
 def get_audio_duration(audio_path):
@@ -47,40 +47,62 @@ def get_audio_duration(audio_path):
     out = subprocess.check_output(cmd).decode().strip()
     return float(out)
 
-def download_scene_images(prompts, total_scenes=3):
+def download_scene_images(prompts, total_scenes=5):
     os.makedirs("scenes", exist_ok=True)
     image_paths = []
+    # Fallback dark space/cinematic images from Unsplash/Pexels public URLs (No watermark)
+    fallback_urls = [
+        "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=1080&h=1920&fit=crop",
+        "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1080&h=1920&fit=crop",
+        "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1080&h=1920&fit=crop",
+        "https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?w=1080&h=1920&fit=crop",
+        "https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=1080&h=1920&fit=crop"
+    ]
+
     for i in range(total_scenes):
         p = prompts[i] if i < len(prompts) else "mysterious glowing deep space galaxy dark cinematic vertical 9:16"
-        safe_p = urllib.parse.quote(f"{p}, vertical 9:16, cinematic lighting, 8k, no text, no watermark")
-        url = f"https://image.pollinations.ai/prompt/{safe_p}?width=1080&height=1920&nologo=true&seed={100+i}"
+        safe_p = urllib.parse.quote(f"{p}, vertical 9:16, ultra detailed, cinematic lighting, 8k, no text, no watermark")
+        url = f"https://image.pollinations.ai/prompt/{safe_p}?width=1080&height=1920&nologo=true&seed={200+i}"
         out_path = f"scenes/scene_{i}.jpg"
-        try:
-            print(f"Downloading AI visual {i+1}...")
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=45) as resp:
-                with open(out_path, "wb") as f:
-                    f.write(resp.read())
-            if os.path.getsize(out_path) > 5000:
-                image_paths.append(out_path)
-                continue
-        except Exception as e:
-            print(f"Image download fallback for scene {i+1}: {e}")
 
-        # Fallback: Create a clean dark cinematic gradient image using FFmpeg
-        colors = ["0x0f172a", "0x1e1b4b", "0x020617"]
-        c = colors[i % len(colors)]
-        subprocess.run([
-            "ffmpeg", "-y", "-f", "lavfi", "-i", f"color=c={c}:s=1080x1920:d=1",
-            "-frames:v", "1", out_path
-        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        downloaded = False
+        for try_url in [url, fallback_urls[i % len(fallback_urls)]]:
+            try:
+                print(f"Downloading visual {i+1} from {try_url[:45]}...")
+                req = urllib.request.Request(try_url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    with open(out_path, "wb") as f:
+                        f.write(resp.read())
+                if os.path.getsize(out_path) > 15000:
+                    downloaded = True
+                    break
+            except Exception as e:
+                print(f"Download retry warning for scene {i+1}: {e}")
+
+        if not downloaded:
+            # Final safety fallback (deep dark starfield effect instead of flat blue)
+            subprocess.run([
+                "ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x050510:s=1080x1920:d=1",
+                "-vf", "noise=alls=20:allf=t+u", "-frames:v", "1", out_path
+            ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
         image_paths.append(out_path)
-
     return image_paths
+
+def create_pro_bgm(duration, out_bgm="bgm.mp3"):
+    # Generate a subtle deep suspense drone BGM using FFmpeg so no copyright issues
+    print("Generating copyright-free suspense background music...")
+    subprocess.run([
+        "ffmpeg", "-y",
+        "-f", "lavfi", "-i", f"sine=frequency=65:duration={duration}",
+        "-f", "lavfi", "-i", f"sine=frequency=98:duration={duration}",
+        "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first,lowpass=f=220,volume=0.14,afade=t=in:st=0:d=2,afade=t=out:st=" + str(max(0, duration-2)) + ":d=2",
+        out_bgm
+    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 def create_srt(script_text, duration, srt_path="captions.srt"):
     words = script_text.split()
-    chunk_size = 5
+    chunk_size = 4
     chunks = [" ".join(words[i:i+chunk_size]) for i in range(0, len(words), chunk_size)]
     if not chunks:
         chunks = [script_text]
@@ -100,22 +122,21 @@ def create_srt(script_text, duration, srt_path="captions.srt"):
             end = (idx + 1) * per_chunk
             f.write(f"{idx+1}\n{fmt(start)} --> {fmt(end)}\n{ch}\n\n")
 
-def render_video(images, audio_path, srt_path, total_duration, out_mp4="output_reel.mp4"):
+def render_video(images, audio_path, bgm_path, srt_path, total_duration, out_mp4="output_reel.mp4"):
     n = len(images)
     scene_dur = total_duration / n
     fps = 30
     frames_per_scene = int(scene_dur * fps) + 1
 
-    # Build individual animated clips (Smooth Ken Burns Zoom)
     clip_paths = []
     for i, img in enumerate(images):
         clip = f"scenes/clip_{i}.mp4"
-        zoom_expr = f"min(zoom+0.0012,1.15)" if i % 2 == 0 else f"if(lte(zoom,1.0),1.15,max(1.001,zoom-0.0012))"
+        zoom_expr = f"min(zoom+0.0015,1.18)" if i % 2 == 0 else f"if(lte(zoom,1.0),1.18,max(1.001,zoom-0.0015))"
         vf = (
             f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
             f"zoompan=z='{zoom_expr}':d={frames_per_scene}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps}"
         )
-        print(f"Rendering clip {i+1}/{n} with Ken Burns zoom...")
+        print(f"Rendering animated scene {i+1}/{n}...")
         subprocess.run([
             "ffmpeg", "-y", "-loop", "1", "-i", img,
             "-t", f"{scene_dur:.2f}",
@@ -125,7 +146,6 @@ def render_video(images, audio_path, srt_path, total_duration, out_mp4="output_r
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         clip_paths.append(clip)
 
-    # Concat clips
     with open("scenes/concat.txt", "w") as f:
         for c in clip_paths:
             f.write(f"file '{os.path.basename(c)}'\n")
@@ -136,23 +156,35 @@ def render_video(images, audio_path, srt_path, total_duration, out_mp4="output_r
         "-c", "copy", raw_video
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    # Add Audio + Styled Hindi Subtitles (Yellow bold with dark outline)
-    print("Adding Hindi Voiceover & Styled Subtitles...")
-    sub_style = "FontName=Noto Sans Devanagari,FontSize=20,PrimaryColour=&H0000FFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=120"
+    # Mix voice + suspense BGM
+    mixed_audio = "mixed_audio.mp3"
     subprocess.run([
-        "ffmpeg", "-y", "-i", raw_video, "-i", audio_path,
+        "ffmpeg", "-y", "-i", audio_path, "-i", bgm_path,
+        "-filter_complex", "[0:a]volume=1.35[v];[1:a]volume=0.35[b];[v][b]amix=inputs=2:duration=first",
+        mixed_audio
+    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    # Pro Viral Subtitles (Bold White with dark box background & thick outline)
+    sub_style = (
+        "FontName=Noto Sans Devanagari,FontSize=22,Bold=1,"
+        "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BackColour=&H90000000,"
+        "BorderStyle=3,Outline=2,Shadow=0,Alignment=2,MarginV=160"
+    )
+    print("Rendering final Full-HD Reel with Mixed Audio & Pro Boxed Subtitles...")
+    subprocess.run([
+        "ffmpeg", "-y", "-i", raw_video, "-i", mixed_audio,
         "-vf", f"subtitles={srt_path}:force_style='{sub_style}'",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "22",
         "-c:a", "aac", "-b:a", "192k", "-shortest",
         out_mp4
     ], check=True)
-    print(f"SUCCESS! Final video saved to {out_mp4}")
+    print(f"SUCCESS! Final V2 video saved to {out_mp4}")
 
 def main():
-    print("Pro Video Renderer (make_reel.py) started at", datetime.now().isoformat())
-    orders = sb_request("video_queue?status=eq.ready_for_render&order=id.desc&limit=1")
+    print("Pro Video Renderer V2 started at", datetime.now().isoformat())
+    orders = sb_request("video_queue?status=in.(ready_for_render,rendered)&order=id.desc&limit=1")
     if not orders:
-        print("No 'ready_for_render' orders found in Supabase.")
+        print("No orders found in Supabase.")
         return
 
     order = orders[0]
@@ -162,11 +194,12 @@ def main():
     script = order.get("script") or topic
     full_text = f"{hook} {script}".strip()
 
-    # Load detailed visual prompts if available
     visual_prompts = [
-        f"{topic} mysterious cinematic deep dark scene 1",
-        f"{topic} dramatic glowing space universe scene 2",
-        f"{topic} stunning ultra detailed epic scene 3"
+        f"{topic} mysterious glowing deep space scene 1",
+        f"{topic} dramatic dark black hole stars scene 2",
+        f"{topic} cosmic nebula astronaut space scene 3",
+        f"{topic} futuristic galaxy universe scene 4",
+        f"{topic} epic cinematic outer space finale scene 5"
     ]
     if os.path.exists("latest_video_brief.json"):
         try:
@@ -177,21 +210,20 @@ def main():
         except Exception:
             pass
 
-    log_office("समीर (वीडियो एडिटर)", "वीडियो एडिटर", f"ऑर्डर #{oid} की असली 1080×1920 वीडियो रेंडरिंग शुरू हो गई है!")
+    log_office("समीर (वीडियो एडिटर)", "वीडियो एडिटर", f"ऑर्डर #{oid} का नया V2 प्रोफ़ेशनल रेंडर शुरू (5 सीन + BGM + बॉक्स सबटाइटल)!")
     asyncio.run(generate_voice(full_text, "voice.mp3"))
     dur = get_audio_duration("voice.mp3")
-    print(f"Audio duration: {dur:.2f} seconds")
+    create_pro_bgm(dur, "bgm.mp3")
 
-    images = download_scene_images(visual_prompts, total_scenes=3)
+    images = download_scene_images(visual_prompts, total_scenes=5)
     create_srt(full_text, dur, "captions.srt")
-    render_video(images, "voice.mp3", "captions.srt", dur, "output_reel.mp4")
+    render_video(images, "voice.mp3", "bgm.mp3", "captions.srt", dur, "output_reel.mp4")
 
     sb_request(f"video_queue?id=eq.{oid}", method="PATCH", data={
         "status": "rendered",
-        "video_url": f"GitHub Artifact (Order #{oid} - output_reel.mp4)"
+        "video_url": f"GitHub Artifact V2 (Order #{oid} - output_reel.mp4)"
     })
-    log_office("समीर (वीडियो एडिटर)", "वीडियो एडिटर", f"बॉस! ऑर्डर #{oid} का Full-HD बिना वॉटरमार्क वीडियो तैयार हो गया है। GitHub Actions के Artifacts से डाउनलोड कर लें!")
-    log_office("राहुल (सबटाइटल/कैप्शन)", "सबटाइटल/कैप्शन", "पीले और काले बॉर्डर वाले साफ़ हिंदी सबटाइटल जुड़ चुके हैं।")
+    log_office("समीर (वीडियो एडिटर)", "वीडियो एडिटर", f"बॉस! ऑर्डर #{oid} का V2 HD वीडियो (BGM और 5 सीन के साथ) तैयार है!")
 
 if __name__ == "__main__":
     main()

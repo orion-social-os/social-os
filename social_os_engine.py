@@ -93,8 +93,8 @@ Order Topic: "{topic}"
 Har agent ke liye niche diya gaya exact JSON banao (shuddh Hindi Devnagari me):
 {{
   "hook": "Kabir ka pehle 3 second ka dumdaar hook",
-  "script": "Neha ki 45-second ki short script (clean Hindi)",
-  "visual_prompts": ["Rohan ke 3 image prompts in English"],
+  "script": "Neha ki 55-60 second ki POORI, romanchak aur detail script (clean Hindi Devnagari) — jisme saare 3 points ya poori kahani achhe se samjhai gayi ho, koi baat adhoori na chhode, aur end me darshakon se ek sawal ho",
+  "visual_prompts": ["Rohan ke 5 alag-alag detailed cinematic English image prompts"],
   "thumbnail_text": "Priya ka clickable thumbnail text (3-5 words Hindi)",
   "edit_plan": "Sameer ke cut/zoom instructions",
   "voice_bgm": "Anjali ka voice tone aur BGM suggestion",
