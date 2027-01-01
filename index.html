@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Social-OS | AI Virtual Office (12 Agents)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #090d16; color: #f1f5f9; min-height: 100vh; display: flex; flex-direction: column; }
+    header {
+      background: #111827; border-bottom: 1px solid #1f2937; padding: 12px 16px;
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+    }
+    .logo { font-size: 18px; font-weight: 700; color: #38bdf8; }
+    .logo span { color: #facc15; }
+    .modes { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn {
+      background: #1f2937; color: #e2e8f0; border: 1px solid #374151; padding: 7px 12px;
+      border-radius: 8px; cursor: pointer; font-size: 13px; transition: 0.2s;
+    }
+    .btn:hover { background: #374151; }
+    .btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; font-weight: 600; }
+    .btn.settings { background: #334155; color: #facc15; border-color: #facc15; }
+    main { flex: 1; display: grid; grid-template-columns: 1fr 340px; gap: 12px; padding: 12px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+    .stage {
+      background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 14px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .room-banner {
+      background: linear-gradient(90deg, #1e293b, #0f172a); padding: 10px 14px; border-radius: 10px;
+      display: flex; justify-content: space-between; align-items: center; border-left: 4px solid #38bdf8;
+    }
+    .tv-screen {
+      display: none; background: #000; border: 3px solid #334155; border-radius: 12px;
+      height: 150px; align-items: center; justify-content: center; flex-direction: column;
+      text-align: center; padding: 12px; box-shadow: 0 0 25px rgba(56,189,248,0.2);
+    }
+    .tv-screen.show { display: flex; }
+    .tv-screen h3 { color: #facc15; margin-bottom: 6px; font-size: 16px; }
+    .tv-screen p { color: #cbd5e1; font-size: 13px; }
+
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px;
+    }
+    .card {
+      background: #111827; border: 2px solid #1f2937; border-radius: 12px; padding: 12px 10px;
+      text-align: center; position: relative; transition: 0.25s;
+    }
+    .card.speaking {
+      border-color: #22c55e; box-shadow: 0 0 18px rgba(34,197,94,0.45); transform: translateY(-2px);
+    }
+    .emotion {
+      position: absolute; top: 6px; right: 8px; font-size: 18px;
+    }
+    .avatar {
+      width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 8px;
+      display: flex; align-items: center; justify-content: center; font-size: 24px;
+      background: #1e293b; border: 2px solid #334155;
+    }
+    .name { font-weight: 700; font-size: 14px; color: #f8fafc; }
+    .role { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .wave {
+      display: flex; justify-content: center; gap: 3px; height: 14px; margin-top: 8px; opacity: 0.15;
+    }
+    .card.speaking .wave { opacity: 1; }
+    .bar { width: 4px; background: #22c55e; border-radius: 2px; height: 6px; }
+    .card.speaking .bar { animation: bounce 0.6s infinite alternate; }
+    .card.speaking .bar:nth-child(2) { animation-delay: 0.15s; }
+    .card.speaking .bar:nth-child(3) { animation-delay: 0.3s; }
+    .card.speaking .bar:nth-child(4) { animation-delay: 0.45s; }
+    @keyframes bounce { from { height: 4px; } to { height: 14px; } }
+
+    .chat-panel {
+      background: #111827; border: 1px solid #1f2937; border-radius: 14px;
+      display: flex; flex-direction: column; overflow: hidden; max-height: 75vh;
+    }
+    .chat-header { padding: 10px 14px; background: #1e293b; font-weight: 600; font-size: 14px; }
+    .chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .msg { background: #1f2937; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.4; }
+    .msg.boss { background: #1d4ed8; align-self: flex-end; max-width: 90%; }
+    .msg b { color: #facc15; }
+    .msg.boss b { color: #fde047; }
+
+    .controls { padding: 10px; border-top: 1px solid #1f2937; display: flex; flex-direction: column; gap: 8px; }
+    .quick { display: flex; flex-wrap: wrap; gap: 5px; }
+    .input-row { display: flex; gap: 6px; }
+    .input-row input {
+      flex: 1; background: #0f172a; border: 1px solid #334155; color: #fff;
+      padding: 8px 10px; border-radius: 8px; font-size: 13px;
+    }
+    .mic-btn { background: #dc2626; border: none; color: #fff; padding: 0 12px; border-radius: 8px; cursor: pointer; }
+    .send-btn { background: #22c55e; border: none; color: #052e16; font-weight: 700; padding: 0 14px; border-radius: 8px; cursor: pointer; }
+
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal.show { display: flex; }
+    .modal-box {
+      background: #111827; border: 1px solid #334155; border-radius: 12px; padding: 18px;
+      width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .modal-box input { background: #0f172a; border: 1px solid #334155; color: #fff; padding: 9px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">Social-OS <span>AI Office</span></div>
+    <div class="modes">
+      <button class="btn active" onclick="setMode('work')">💼 वर्क मोड</button>
+      <button class="btn" onclick="setMode('meeting')">🗣️ मीटिंग रूम</button>
+      <button class="btn" onclick="setMode('movie')">🎬 मूवी हॉल</button>
+      <button class="btn" onclick="setMode('lunch')">🍱 लंच ब्रेक</button>
+      <button class="btn settings" onclick="toggleSettings()">⚙️ API Key</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div class="room-banner">
+        <div>
+          <strong id="mode-title">💼 वर्क मोड चालू है</strong>
+          <div id="mode-sub" style="font-size:12px;color:#94a3b8;">सभी 12 AI एजेंट्स अपने-अपने डेस्क पर काम कर रहे हैं।</div>
+        </div>
+        <div id="status-badge" style="font-size:12px;color:#22c55e;">● 12 Agents Online</div>
+      </div>
+
+      <div id="tv-screen" class="tv-screen">
+        <h3>📺 ऑफिस सिनेमा हॉल / ब्रेक टीवी</h3>
+        <p>सभी 12 एजेंट्स कुर्सियों पर बैठकर ब्रेक का मज़ा ले रहे हैं। बोलकर वापस काम पर लगाएँ।</p>
+      </div>
+
+      <div id="agents-grid" class="grid"></div>
+    </section>
+
+    <aside class="chat-panel">
+      <div class="chat-header">💬 लाइव ऑफिस बातचीत</div>
+      <div id="chat-log" class="chat-log"></div>
+      <div class="controls">
+        <div class="quick">
+          <button class="btn" onclick="bossSay('आज का वीडियो वायरल क्यों नहीं हुआ?')">🔥 वायरल क्यों नहीं?</button>
+          <button class="btn" onclick="bossSay('लंच कर लो सब')">🍱 लंच आदेश</button>
+          <button class="btn" onclick="bossSay('मूवी लगाओ थोड़ी देर')">🎬 मूवी ब्रेक</button>
+          <button class="btn" onclick="bossSay('लगातार काम करते रहो')">💼 काम पर लगो</button>
+        </div>
+        <div class="input-row">
+          <button class="mic-btn" onclick="startMic()" title="बोलकर ऑर्डर दें">🎤</button>
+          <input id="boss-input" type="text" placeholder="ऑर्डर लिखें या माइक दबाएँ..." onkeydown="if(event.key==='Enter') sendInput()" />
+          <button class="send-btn" onclick="sendInput()">भेजें</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="settings-modal" class="modal">
+    <div class="modal-box">
+      <h3>⚙️ Gemini API Key सेटिंग</h3>
+      <p style="font-size:12px;color:#94a3b8;">Key डालने पर सभी 12 एजेंट्स असली लाइव AI से बहस करेंगे।</p>
+      <input id="api-key-input" type="password" placeholder="AIza..." />
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn" onclick="toggleSettings()">बंद करें</button>
+        <button class="btn active" onclick="saveKey()">सेव करें</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const agents = [
+      { id: 1, name: "आर्यन", role: "CEO / मैनेजर", face: "👨‍💼", emo: "😎", pitch: 0.9, rate: 1.0 },
+      { id: 2, name: "विक्रम", role: "ट्रेंड रिसर्चर", face: "🕵️", emo: "😡", pitch: 1.1, rate: 1.1 },
+      { id: 3, name: "नेहा", role: "स्क्रिप्ट राइटर", face: "👩‍💻", emo: "🧐", pitch: 1.25, rate: 1.05 },
+      { id: 4, name: "कबीर", role: "हुक स्पेशलिस्ट", face: "🤡", emo: "😂", pitch: 1.2, rate: 1.15 },
+      { id: 5, name: "रोहन", role: "विज़ुअल डायरेक्टर", face: "🎨", emo: "😤", pitch: 0.95, rate: 1.0 },
+      { id: 6, name: "प्रिया", role: "थंबनेल डिज़ाइनर", face: "👩‍🎨", emo: "✨", pitch: 1.3, rate: 1.0 },
+      { id: 7, name: "समीर", role: "वीडियो एडिटर", face: "🎬", emo: "😌", pitch: 0.85, rate: 0.95 },
+      { id: 8, name: "अंजलि", role: "वॉइस और BGM", face: "🎧", emo: "😄", pitch: 1.35, rate: 1.1 },
+      { id: 9, name: "राहुल", role: "सबटाइटल/कैप्शन", face: "⌨️", emo: "⚡", pitch: 1.05, rate: 1.15 },
+      { id: 10, name: "करण", role: "SEO और टाइटल", face: "📈", emo: "🤓", pitch: 1.0, rate: 1.05 },
+      { id: 11, name: "दीया", role: "QA / चेकर", face: "👩‍⚖️", emo: "😠", pitch: 1.15, rate: 1.0 },
+      { id: 12, name: "अमन", role: "पब्लिशर", face: "🚀", emo: "😎", pitch: 0.92, rate: 1.0 }
+    ];
+
+    let apiKey = localStorage.getItem("social_os_gemini_key") || "";
+    const grid = document.getElementById("agents-grid");
+    const log = document.getElementById("chat-log");
+
+    function renderAgents() {
+      grid.innerHTML = agents.map(a => `
+        <div class="card" id="agent-${a.id}">
+          <div class="emotion" id="emo-${a.id}">${a.emo}</div>
+          <div class="avatar">${a.face}</div>
+          <div class="name">${a.name}</div>
+          <div class="role">${a.role}</div>
+          <div class="wave"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+        </div>
+      `).join("");
+    }
+    renderAgents();
+
+    function addMsg(sender, text, isBoss = false) {
+      const div = document.createElement("div");
+      div.className = "msg" + (isBoss ? " boss" : "");
+      div.innerHTML = `<b>${sender}:</b> ${text}`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function setMode(mode) {
+      document.querySelectorAll("header .modes .btn:not(.settings)").forEach(b => b.classList.remove("active"));
+      const map = {
+        work: [0, "💼 वर्क मोड चालू है", "सभी 12 AI एजेंट्स अपने-अपने डेस्क पर काम कर रहे हैं।", false],
+        meeting: [1, "🗣️ मीटिंग रूम चालू है", "सभी एजेंट्स बहस और फ़ैसले के लिए मीटिंग टेबल पर हैं।", false],
+        movie: [2, "🎬 मूवी हॉल / टीवी ब्रेक", "सभी एजेंट्स कुर्सियों पर बैठकर मूवी देख रहे हैं।", true],
+        lunch: [3, "🍱 लंच ब्रेक मोड", "सभी एजेंट्स लंच कर रहे हैं — 15 मिनट में वापस काम पर लौटेंगे।", false]
+      };
+      const [idx, title, sub, tv] = map[mode];
+      document.querySelectorAll("header .modes .btn:not(.settings)")[idx].classList.add("active");
+      document.getElementById("mode-title").innerText = title;
+      document.getElementById("mode-sub").innerText = sub;
+      document.getElementById("tv-screen").classList.toggle("show", tv);
+      addMsg("सिस्टम", `ऑफिस मोड बदला गया → ${title}`);
+    }
+
+    function speak(agent, text) {
+      document.querySelectorAll(".card").forEach(c => c.classList.remove("speaking"));
+      const card = document.getElementById("agent-" + agent.id);
+      if (card) card.classList.add("speaking");
+      if ("speechSynthesis" in window) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "hi-IN";
+        u.pitch = agent.pitch;
+        u.rate = agent.rate;
+        u.onend = () => card && card.classList.remove("speaking");
+        window.speechSynthesis.speak(u);
+      } else {
+        setTimeout(() => card && card.classList.remove("speaking"), 2500);
+      }
+    }
+
+    function toggleSettings() {
+      document.getElementById("api-key-input").value = apiKey;
+      document.getElementById("settings-modal").classList.toggle("show");
+    }
+
+    function saveKey() {
+      apiKey = document.getElementById("api-key-input").value.trim();
+      localStorage.setItem("social_os_gemini_key", apiKey);
+      toggleSettings();
+      addMsg("सिस्टम", apiKey ? "Gemini API Key सेव हो गई! अब लाइव AI बहस चालू है।" : "Key हटा दी गई है।");
+    }
+
+    function sendInput() {
+      const inp = document.getElementById("boss-input");
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      bossSay(text);
+    }
+
+    async function bossSay(text) {
+      addMsg("अंकित (Boss)", text, true);
+      if (text.includes("लंच")) return setMode("lunch");
+      if (text.includes("मूवी")) return setMode("movie");
+      if (text.includes("काम")) return setMode("work");
+      if (text.includes("मीटिंग") || text.includes("वायरल")) setMode("meeting");
+
+      const picks = [agents[0], agents[1], agents[2], agents[10]].sort(() => Math.random() - 0.5).slice(0, 3);
+      if (apiKey) {
+        try {
+          const prompt = `Boss ne kaha: "${text}". Tum 3 Hindi AI office employees ho: ${picks.map(p => p.name + " (" + p.role + ")").join(", ")}. Har koi sirf 1 chhoti emotional aur mazakiya Hindi line me jawab de (JSON array: [{"name":"...","line":"..."}]).`;
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+          });
+          const data = await res.json();
+          const raw = (data.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/```json|```/g, "").trim();
+          const replies = JSON.parse(raw);
+          replies.forEach((r, i) => {
+            const ag = picks[i] || agents[0];
+            setTimeout(() => { addMsg(ag.name, r.line); speak(ag, r.line); }, i * 2600);
+          });
+          return;
+        } catch (e) {
+          addMsg("सिस्टम", "API से जवाब नहीं आया, डिफ़ॉल्ट बहस चल रही है।");
+        }
+      }
+
+      const fallback = [
+        [picks[0], "बॉस, मैंने तो सही काम किया था, असली गड़बड़ स्क्रिप्ट और हुक में थी!"],
+        [picks[1], "अरे नहीं, इमेज और कट्स तेज़ नहीं थे इसलिए लोग स्वाइप कर गए!"],
+        [picks[2], "बस लड़ो मत! अगली रील में पहले 3 सेकंड का दमदार हुक डालते हैं।"]
+      ];
+      fallback.forEach(([ag, line], i) => {
+        setTimeout(() => { addMsg(ag.name, line); speak(ag, line); }, i * 2800);
+      });
+    }
+
+    function startMic() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return addMsg("सिस्टम", "इस ब्राउज़र में माइक सपोर्ट नहीं है।");
+      const rec = new SR();
+      rec.lang = "hi-IN";
+      rec.onresult = (e) => bossSay(e.results[0][0].transcript);
+      rec.start();
+    }
+
+    addMsg("आर्यन", "बॉस, सभी 12 AI एजेंट्स ऑनलाइन हैं। कोई भी ऑर्डर लिखें या माइक से बोलें!");
+  </script>
+</body>
+</html>
