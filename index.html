@@ -177,6 +177,7 @@
           <button class="btn" onclick="bossSay('अगले 3 साथी अपना काम और आइडिया बताओ')">अगला ग्रुप</button>
           <button class="btn" onclick="bossSay('नया वायरल Short टॉपिक और हुक सुझाओ')">नया टॉपिक</button>
           <button class="btn" onclick="bossSay('लंच कर लो सब')">लंच</button>
+          <button class="btn active" onclick="openQueueModal()">🎬 वीडियो ऑर्डर भेजो</button>
         </div>
         <div class="input-row">
           <button class="mic-btn" onclick="startMic()" title="माइक से बोलें">🎤</button>
@@ -211,6 +212,20 @@
         <button class="btn" onclick="toggleBrain()">बंद</button>
         <button class="btn active" onclick="saveBrain()">मेमोरी में सेव करें</button>
       </div>
+    </div>
+  </div>
+
+
+  <div id="queue-modal" class="modal">
+    <div class="modal-box">
+      <h3>🎬 नया वीडियो ऑर्डर (12-एजेंट इंजन के लिए)</h3>
+      <p style="font-size:12px;color:#94a3b8;">यहाँ टॉपिक लिखें — यह सीधा Supabase की video_queue में सेव होगा और सभी 12 एजेंट्स इस पर काम करेंगे।</p>
+      <input id="queue-topic-input" type="text" placeholder="जैसे: अंतरिक्ष के 3 सबसे डरावने रहस्य" />
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn" onclick="closeQueueModal()">बंद करें</button>
+        <button class="btn active" onclick="sendToQueue()">ऑर्डर भेजें</button>
+      </div>
+      <div id="queue-list" class="voice-list" style="max-height:130px;">ऑर्डर लिस्ट लोड हो रही है...</div>
     </div>
   </div>
 
@@ -599,6 +614,41 @@ Reply strictly as JSON array:
         addMsg("API Error", `जवाब नहीं मिल पाया: ${err.message}`, "err");
       } finally {
         isTalking = false;
+      }
+    }
+
+
+    function openQueueModal() {
+      document.getElementById("queue-modal").classList.add("show");
+      loadQueueList();
+    }
+    function closeQueueModal() {
+      document.getElementById("queue-modal").classList.remove("show");
+    }
+    async function loadQueueList() {
+      const box = document.getElementById("queue-list");
+      try {
+        const { data, error } = await sb.from("video_queue").select("id,topic,status").order("id", { ascending: false }).limit(8);
+        if (error) throw error;
+        box.innerHTML = (data && data.length)
+          ? data.map(q => `• #${q.id} — ${q.topic} <b>[${q.status}]</b>`).join("<br>")
+          : "अभी कोई वीडियो ऑर्डर नहीं है।";
+      } catch (e) {
+        box.innerHTML = "लोड करने में एरर: " + e.message;
+      }
+    }
+    async function sendToQueue() {
+      const inp = document.getElementById("queue-topic-input");
+      const topic = inp.value.trim();
+      if (!topic) return;
+      try {
+        const { error } = await sb.from("video_queue").insert({ topic, status: "pending", created_by: "Ankit (Boss)" });
+        if (error) throw error;
+        inp.value = "";
+        addMsg("सिस्टम", `🎬 नया वीडियो ऑर्डर इंजन को भेजा गया: "${topic}" [pending]`, "", true, "system");
+        loadQueueList();
+      } catch (e) {
+        addMsg("सिस्टम", "ऑर्डर भेजने में एरर: " + e.message, "err");
       }
     }
 
