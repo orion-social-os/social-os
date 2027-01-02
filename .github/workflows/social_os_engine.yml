@@ -1,7 +1,10 @@
-name: Social-OS 12-Agent Engine & Video Maker
+name: Social-OS 15-Agent Auto Pipeline
 
 on:
   workflow_dispatch:
+  schedule:
+    # Runs daily at 10:00 AM IST (04:30 UTC)
+    - cron: "30 4 * * *"
 
 jobs:
   run-engine:
@@ -15,23 +18,37 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install FFmpeg, Hindi Fonts & Edge-TTS
+      - name: Install FFmpeg, Hindi Fonts & Python Packages
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core
-          pip install edge-tts
+          pip install edge-tts pillow google-api-python-client google-auth-oauthlib
 
-      - name: Run 12-Agent Brain (Script, Hook, SEO)
+      - name: Step 1 - Run 15-Agent Brain (Script, Hook, SEO, Thumbnail Text)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python social_os_engine.py
 
-      - name: Render Full-HD No-Watermark Video (make_reel.py)
+      - name: Step 2 - Render Live B-Roll Video (make_reel.py)
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: python make_reel.py
 
-      - name: Upload Final Video for Download
+      - name: Step 3 - Generate Pro Thumbnail (make_thumbnail.py)
+        run: python make_thumbnail.py
+
+      - name: Step 4 - Auto Upload to YouTube (Skips safely if secrets missing)
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python upload_youtube.py
+
+      - name: Upload Video & Thumbnail Artifacts for Download
         if: hashFiles('output_reel.mp4') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: social-os-reel-video
-          path: output_reel.mp4
+          name: social-os-reel-and-thumbnail
+          path: |
+            output_reel.mp4
+            thumbnail.jpg
