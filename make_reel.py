@@ -206,6 +206,8 @@ def main():
     order = orders[0]
     oid, topic = order["id"], order["topic"]
     full_text = f"{order.get('hook') or ''} {order.get('script') or topic}".strip()
+    if "सब्सक्राइब" not in full_text and "subscribe" not in full_text.lower():
+        full_text += " ऐसी ही और रहस्यमयी और जानकारी भरी वीडियो देखने के लिए इस वीडियो को लाइक करें और चैनल को सब्सक्राइब जरूर करें।"
 
     log_office("समीर (वीडियो एडिटर)", "वीडियो एडिटर", f"ऑर्डर #{oid} का V5 PRO रेंडर (ElevenLabs + रंगीन एनिमेटेड सबटाइटल + SFX + Like/Subscribe) शुरू!")
     create_voiceover(full_text, "voice.mp3")

@@ -10,19 +10,27 @@ def find_hindi_font():
     for path in [
         "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
         "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
     ]:
         if os.path.exists(path):
             return path
     return None
 
+def find_english_font():
+    for path in [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    ]:
+        if os.path.exists(path):
+            return path
+    return find_hindi_font()
+
 def generate_ai_bg(topic_prompt, out_path="ai_thumb_bg.jpg"):
     safe_p = urllib.parse.quote(
-        f"{topic_prompt}, hyper realistic 3D cinematic YouTube thumbnail art, dramatic neon red and gold lighting, glowing mysterious atmosphere, ultra detailed 8k, vertical 9:16, NO TEXT, NO LETTERS, NO WATERMARK"
+        f"{topic_prompt}, dramatic close-up cinematic movie scene with main subject or shocked astronaut hero in foreground, glowing neon rim lighting, ultra detailed 8k YouTube thumbnail composition, vertical 9:16, no text, no letters, no logo"
     )
-    url = f"https://image.pollinations.ai/prompt/{safe_p}?width=1080&height=1920&nologo=true&model=flux&seed=777"
+    url = f"https://image.pollinations.ai/prompt/{safe_p}?width=1080&height=2020&nologo=true&model=flux&seed=909"
     try:
-        print("Generating REAL AI Thumbnail Artwork (Flux model)...")
+        print("Generating cinematic AI thumbnail artwork...")
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=55) as resp:
             with open(out_path, "wb") as f:
@@ -41,9 +49,9 @@ def generate_ai_bg(topic_prompt, out_path="ai_thumb_bg.jpg"):
     return None
 
 def create_thumbnail(out_path="thumbnail.jpg"):
-    print("AI Thumbnail Designer V2 (Priya) started at", datetime.now().isoformat())
+    print("AI Thumbnail Designer V3 started at", datetime.now().isoformat())
     thumb_text = "देखकर होश उड़ जाएंगे!"
-    topic_prompt = "mysterious glowing black hole deep space cosmic explosion"
+    topic_prompt = "dramatic deep space black hole pulling glowing astronaut hero"
     if os.path.exists("latest_video_brief.json"):
         try:
             with open("latest_video_brief.json", "r", encoding="utf-8") as f:
@@ -60,35 +68,40 @@ def create_thumbnail(out_path="thumbnail.jpg"):
         print("No background available for thumbnail.")
         return
 
-    img = Image.open(bg_path).convert("RGBA").resize((1080, 1920))
+    raw = Image.open(bg_path).convert("RGBA")
+    # Crop bottom 100px to remove any small provider watermark
+    w, h = raw.size
+    if h > 1920:
+        raw = raw.crop((0, 0, w, h - 100))
+    img = raw.resize((1080, 1920))
+
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
 
-    # Bottom gradient vignette so text pops like a pro thumbnail
     for y in range(1050, 1920):
         alpha = int(((y - 1050) / 870) * 220)
         draw.line([(0, y), (1080, y)], fill=(5, 0, 12, alpha))
 
-    # Top glowing badge & gold border
-    draw.rounded_rectangle([(55, 70), (470, 160)], radius=20, fill=(220, 38, 38, 250))
+    draw.rounded_rectangle([(55, 70), (490, 162)], radius=20, fill=(220, 38, 38, 250))
     draw.rectangle([(12, 12), (1068, 1908)], outline=(250, 204, 21, 240), width=14)
 
     img = Image.alpha_composite(img, overlay).convert("RGB")
     draw = ImageDraw.Draw(img)
 
-    font_path = find_hindi_font()
-    badge_font = ImageFont.truetype(font_path, 46) if font_path else ImageFont.load_default()
-    title_font = ImageFont.truetype(font_path, 86) if font_path else ImageFont.load_default()
+    hi_font_path = find_hindi_font()
+    en_font_path = find_english_font()
+    badge_font = ImageFont.truetype(en_font_path, 46) if en_font_path else ImageFont.load_default()
+    title_font = ImageFont.truetype(hi_font_path, 86) if hi_font_path else ImageFont.load_default()
 
-    draw.text((88, 86), "VIRAL SECRET", fill=(255, 255, 255), font=badge_font)
+    draw.text((88, 90), "VIRAL SECRET", fill=(255, 255, 255), font=badge_font)
 
     words = thumb_text.split()
     lines, cur = [], ""
-    for w in words:
-        t = (cur + " " + w).strip()
+    for word in words:
+        t = (cur + " " + word).strip()
         if len(t) > 14 and cur:
             lines.append(cur)
-            cur = w
+            cur = word
         else:
             cur = t
     if cur:
@@ -104,7 +117,7 @@ def create_thumbnail(out_path="thumbnail.jpg"):
         y += 120
 
     img.save(out_path, "JPEG", quality=94)
-    print(f"SUCCESS! Pro AI Thumbnail saved to {out_path}")
+    print(f"SUCCESS! Clean AI Thumbnail V3 saved to {out_path}")
 
 if __name__ == "__main__":
     create_thumbnail()
