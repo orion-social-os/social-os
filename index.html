@@ -3,39 +3,52 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Social-OS | AI Virtual Office V2</title>
+  <title>Social-OS | 15-Agent AI Virtual Office V4</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
-    body { background: #070b14; color: #f1f5f9; min-height: 100vh; display: flex; flex-direction: column; }
+    body { background: #050811; color: #f1f5f9; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
     header {
-      background: #0f172a; border-bottom: 1px solid #1e293b; padding: 12px 18px;
+      background: rgba(15, 23, 42, 0.96); border-bottom: 1px solid #1e293b; padding: 11px 16px;
       display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.45);
+      box-shadow: 0 6px 24px rgba(0,0,0,0.55); position: sticky; top: 0; z-index: 30;
     }
-    .logo { font-size: 19px; font-weight: 800; color: #38bdf8; }
+    .logo { font-size: 18px; font-weight: 800; color: #38bdf8; letter-spacing: 0.4px; }
     .logo span { color: #facc15; }
     .modes { display: flex; flex-wrap: wrap; gap: 6px; }
     .btn {
-      background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 7px 11px;
-      border-radius: 8px; cursor: pointer; font-size: 12.5px; transition: 0.2s; font-weight: 600;
+      background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 6px 11px;
+      border-radius: 8px; cursor: pointer; font-size: 12px; transition: 0.2s; font-weight: 600;
     }
-    .btn:hover { background: #334155; }
-    .btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; box-shadow: 0 0 12px rgba(37,99,235,0.45); }
-    .btn.gold { color: #facc15; border-color: #facc15; }
+    .btn:hover { background: #334155; transform: translateY(-1px); }
+    .btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; box-shadow: 0 0 14px rgba(37,99,235,0.5); }
+    .btn.gold { color: #facc15; border-color: #ca8a04; }
     .btn.danger { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
-    .btn.live-on { background: #065f46; border-color: #10b981; color: #6ee7b7; }
+    .btn.live-on { background: #065f46; border-color: #10b981; color: #6ee7b7; box-shadow: 0 0 12px rgba(16,185,129,0.4); }
 
     main { flex: 1; display: grid; grid-template-columns: 1fr 390px; gap: 14px; padding: 14px; }
     @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
 
     .stage {
-      background: radial-gradient(circle at top, #131f38 0%, #090f1d 100%);
+      background: radial-gradient(circle at top, #132242 0%, #070d19 100%);
       border: 1px solid #1e293b; border-radius: 16px; padding: 15px;
-      display: flex; flex-direction: column; gap: 12px;
+      display: flex; flex-direction: column; gap: 12px; transition: 0.4s ease;
     }
+    .stage.mode-meeting {
+      background: radial-gradient(circle at center, #2d1f0a 0%, #0a0906 100%);
+      border-color: #ca8a04;
+    }
+    .stage.mode-movie {
+      background: radial-gradient(circle at top, #1e0b2e 0%, #050208 100%);
+      border-color: #a855f7;
+    }
+    .stage.mode-lunch {
+      background: radial-gradient(circle at top, #0a291f 0%, #050f0c 100%);
+      border-color: #10b981;
+    }
+
     .room-banner {
-      background: rgba(15, 23, 42, 0.9); padding: 11px 14px; border-radius: 12px;
+      background: rgba(15, 23, 42, 0.88); padding: 11px 14px; border-radius: 12px;
       display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
       border-left: 4px solid #38bdf8; border: 1px solid #1e293b;
     }
@@ -44,119 +57,154 @@
     .pill.ok { border-color: #22c55e; color: #4ade80; }
     .pill.warn { border-color: #f59e0b; color: #fbbf24; }
 
+    /* Movie Hall YouTube Theater */
     .tv-screen {
-      display: none; background: linear-gradient(135deg, #020617, #1e1b4b);
-      border: 3px solid #38bdf8; border-radius: 14px; padding: 18px;
-      align-items: center; justify-content: center; flex-direction: column; text-align: center;
+      display: none; background: #030712; border: 3px solid #a855f7; border-radius: 14px;
+      padding: 14px; flex-direction: column; gap: 10px; box-shadow: 0 0 30px rgba(168,85,247,0.3);
     }
     .tv-screen.show { display: flex; }
+    .tv-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tv-controls input {
+      flex: 1; min-width: 180px; background: #0f172a; border: 1px solid #4c1d95;
+      color: #fff; padding: 7px 10px; border-radius: 8px; font-size: 12.5px;
+    }
+    .yt-frame { width: 100%; height: 290px; border: none; border-radius: 10px; background: #000; }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 11px; }
+    /* Agent Cards Grid */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 11px; }
     .card {
-      background: rgba(17, 24, 39, 0.92); border: 2px solid #1f2937; border-radius: 14px;
-      padding: 13px 10px; text-align: center; position: relative; transition: 0.25s; cursor: pointer;
+      background: rgba(15, 23, 42, 0.92); border: 2px solid #1e293b; border-radius: 14px;
+      padding: 12px 9px; text-align: center; position: relative; transition: 0.25s; cursor: pointer;
     }
     .card:hover { border-color: #38bdf8; transform: translateY(-2px); }
     .card.speaking {
-      border-color: #22c55e; background: rgba(6, 78, 59, 0.38);
-      box-shadow: 0 0 22px rgba(34,197,94,0.5); transform: translateY(-4px) scale(1.02);
+      border-color: #22c55e; background: rgba(6, 78, 59, 0.4);
+      box-shadow: 0 0 22px rgba(34,197,94,0.55); transform: translateY(-4px) scale(1.02);
     }
     .card.emo-angry.speaking { border-color: #ef4444; box-shadow: 0 0 22px rgba(239,68,68,0.55); }
     .card.emo-excited.speaking { border-color: #facc15; box-shadow: 0 0 22px rgba(250,204,21,0.55); }
     .card.emo-happy.speaking { border-color: #10b981; box-shadow: 0 0 22px rgba(16,185,129,0.55); }
 
     .gender-tag {
-      position: absolute; top: 6px; left: 7px; font-size: 9.5px; padding: 2px 5px;
-      border-radius: 5px; background: #1e293b; color: #94a3b8; font-weight: 600;
+      position: absolute; top: 6px; left: 6px; font-size: 9px; padding: 2px 5px;
+      border-radius: 4px; background: #1e293b; color: #94a3b8; font-weight: 700;
     }
     .emo-tag {
-      position: absolute; top: 6px; right: 7px; font-size: 10px; padding: 2px 6px;
-      border-radius: 5px; background: #0f172a; color: #facc15; border: 1px solid #334155;
+      position: absolute; top: 6px; right: 6px; font-size: 9.5px; padding: 2px 5px;
+      border-radius: 4px; background: #0f172a; color: #facc15; border: 1px solid #334155;
     }
-    .avatar-svg { width: 56px; height: 56px; margin: 10px auto 7px; display: block; border-radius: 50%; border: 2px solid #334155; }
-    .name { font-weight: 700; font-size: 14px; color: #f8fafc; }
-    .role { font-size: 11px; color: #94a3b8; margin-top: 2px; }
-    .state-txt { font-size: 10px; color: #38bdf8; margin-top: 4px; min-height: 13px; }
-    .wave { display: flex; justify-content: center; gap: 3px; height: 13px; margin-top: 7px; opacity: 0.15; }
+    .avatar-svg { width: 52px; height: 52px; margin: 12px auto 6px; display: block; border-radius: 50%; border: 2px solid #334155; }
+    .name { font-weight: 700; font-size: 13.5px; color: #f8fafc; }
+    .role { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+    .state-txt { font-size: 9.5px; color: #38bdf8; margin-top: 3px; min-height: 12px; }
+
+    /* Animated Work Desk / Computer Monitor (Only shown in Work mode) */
+    .desk-pc {
+      margin: 7px auto 0; width: 64px; height: 18px; background: #020617;
+      border: 1px solid #38bdf8; border-radius: 4px; position: relative; overflow: hidden;
+      display: none;
+    }
+    .stage.mode-work .desk-pc { display: block; }
+    .desk-pc::after {
+      content: ""; position: absolute; top: 3px; left: -30%; width: 45%; height: 3px;
+      background: #38bdf8; box-shadow: 0 5px 0 #22c55e, 0 10px 0 #facc15;
+      animation: codeScroll 2.2s linear infinite;
+    }
+    @keyframes codeScroll { from { left: -45%; } to { left: 105%; } }
+
+    .wave { display: flex; justify-content: center; gap: 3px; height: 12px; margin-top: 6px; opacity: 0.15; }
     .card.speaking .wave { opacity: 1; }
-    .bar { width: 4px; background: #22c55e; border-radius: 2px; height: 5px; }
-    .card.speaking .bar { animation: bounce 0.52s infinite alternate; }
+    .bar { width: 4px; background: #22c55e; border-radius: 2px; height: 4px; }
+    .card.speaking .bar { animation: bounce 0.5s infinite alternate; }
     .card.speaking .bar:nth-child(2) { animation-delay: 0.14s; }
     .card.speaking .bar:nth-child(3) { animation-delay: 0.28s; }
     .card.speaking .bar:nth-child(4) { animation-delay: 0.42s; }
-    @keyframes bounce { from { height: 4px; } to { height: 13px; } }
+    @keyframes bounce { from { height: 4px; } to { height: 12px; } }
 
+    /* Chat Panel */
     .chat-panel {
       background: #0f172a; border: 1px solid #1e293b; border-radius: 16px;
-      display: flex; flex-direction: column; overflow: hidden; max-height: 83vh;
+      display: flex; flex-direction: column; overflow: hidden; max-height: 84vh;
     }
     .chat-header {
-      padding: 11px 13px; background: #1e293b; font-weight: 700; font-size: 13.5px;
+      padding: 11px 13px; background: #1e293b; font-weight: 700; font-size: 13px;
       display: flex; justify-content: space-between; align-items: center; gap: 6px;
     }
     .chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
-    .msg { background: #1e293b; padding: 9px 11px; border-radius: 10px; font-size: 13px; line-height: 1.45; border-left: 3px solid #38bdf8; }
+    .msg { background: #1e293b; padding: 9px 11px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; border-left: 3px solid #38bdf8; }
     .msg.boss { background: #1d4ed8; align-self: flex-end; max-width: 90%; border-left: none; border-right: 3px solid #facc15; }
     .msg.err { background: #450a0a; border: 1px solid #dc2626; color: #fca5a5; }
     .msg b { color: #facc15; }
-    .msg .m-emo { font-size: 10.5px; color: #94a3b8; margin-left: 4px; }
+    .msg .m-emo { font-size: 10px; color: #94a3b8; margin-left: 4px; }
 
     .controls { padding: 10px; border-top: 1px solid #1e293b; display: flex; flex-direction: column; gap: 7px; background: #0b1120; }
     .quick { display: flex; flex-wrap: wrap; gap: 5px; }
     .input-row { display: flex; gap: 6px; }
     .input-row input {
       flex: 1; background: #0f172a; border: 1px solid #334155; color: #fff;
-      padding: 9px 11px; border-radius: 8px; font-size: 13px;
+      padding: 8px 10px; border-radius: 8px; font-size: 12.5px;
     }
-    .mic-btn { background: #dc2626; border: none; color: #fff; padding: 0 12px; border-radius: 8px; cursor: pointer; font-size: 15px; }
-    .send-btn { background: #22c55e; border: none; color: #052e16; font-weight: 700; padding: 0 14px; border-radius: 8px; cursor: pointer; }
+    .mic-btn { background: #dc2626; border: none; color: #fff; padding: 0 11px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 700; }
+    .mic-btn.on { background: #16a34a; box-shadow: 0 0 12px rgba(22,163,74,0.6); }
+    .send-btn { background: #22c55e; border: none; color: #052e16; font-weight: 700; padding: 0 13px; border-radius: 8px; cursor: pointer; }
 
     .modal {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82);
-      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.84);
+      align-items: center; justify-content: center; padding: 16px; z-index: 60;
     }
     .modal.show { display: flex; }
     .modal-box {
       background: #0f172a; border: 1px solid #334155; border-radius: 14px; padding: 18px;
-      width: 100%; max-width: 470px; display: flex; flex-direction: column; gap: 11px;
+      width: 100%; max-width: 490px; display: flex; flex-direction: column; gap: 11px;
     }
     .modal-box input, .modal-box textarea {
       background: #020617; border: 1px solid #334155; color: #fff; padding: 9px; border-radius: 8px; width: 100%;
     }
-    .voice-list { font-size: 11px; color: #cbd5e1; background: #020617; padding: 8px; border-radius: 8px; max-height: 110px; overflow-y: auto; }
+    .voice-list { font-size: 11.5px; color: #cbd5e1; background: #020617; padding: 9px; border-radius: 8px; max-height: 150px; overflow-y: auto; }
   </style>
 </head>
 <body>
   <header>
-    <div class="logo">Social-OS <span>AI Office V2</span></div>
+    <div class="logo">Social-OS <span>15-Agent Office V4</span></div>
     <div class="modes">
-      <button class="btn active" onclick="setMode('work', true)">वर्क</button>
-      <button class="btn" onclick="setMode('meeting', true)">मीटिंग</button>
-      <button class="btn" onclick="setMode('movie', true)">मूवी</button>
-      <button class="btn" onclick="setMode('lunch', true)">लंच</button>
+      <button class="btn active" onclick="setMode('work', true)">वर्क डेस्क</button>
+      <button class="btn" onclick="setMode('meeting', true)">मीटिंग रूम</button>
+      <button class="btn" onclick="setMode('movie', true)">मूवी हॉल</button>
+      <button class="btn" onclick="setMode('lunch', true)">लंच ब्रेक</button>
       <button class="btn" id="auto-btn" onclick="toggleAuto()">ऑटो-गपशप: OFF</button>
-      <button class="btn gold" onclick="toggleBrain()">ब्रेन / ट्रेनिंग</button>
+      <button class="btn gold" onclick="openStatsModal()">चैनल रिपोर्ट</button>
+      <button class="btn gold" onclick="toggleBrain()">ब्रेन / नियम</button>
       <button class="btn gold" onclick="toggleSettings()">API &amp; वॉइस</button>
     </div>
   </header>
 
   <main>
-    <section class="stage">
+    <section class="stage mode-work" id="office-stage">
       <div class="room-banner">
         <div>
-          <strong id="mode-title">वर्क मोड चालू है</strong>
-          <div id="mode-sub" style="font-size:12px;color:#94a3b8;">अब 3 पर नहीं रुकेगा! बारी-बारी से सभी 12 एजेंट्स बोलेंगे।</div>
+          <strong id="mode-title">वर्क डेस्क चालू है (15/15 AI एजेंट्स)</strong>
+          <div id="mode-sub" style="font-size:11.5px;color:#94a3b8;">हर एजेंट अपने कंप्यूटर पर काम कर रहा है। किसी का नाम लेकर बोलें या ऑटो-ऑर्डर चालू करें।</div>
         </div>
         <div class="status-strip">
           <span id="db-status" class="pill warn">DB: चेक...</span>
           <span id="api-status" class="pill warn">API: चेक...</span>
-          <span class="pill warn">YouTube: ऑफलाइन</span>
+          <span class="pill ok">YouTube + Insta: तैयार</span>
         </div>
       </div>
 
+      <!-- Movie Hall with REAL YouTube Player -->
       <div id="tv-screen" class="tv-screen">
-        <h3 style="color:#facc15;margin-bottom:5px;">ऑफिस सिनेमा हॉल / ब्रेक टीवी</h3>
-        <p style="color:#cbd5e1;font-size:13px;">सभी 12 एजेंट्स आराम कर रहे हैं। बोलकर वापस काम पर लगाएँ।</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <h3 style="color:#d8b4fe;font-size:15px;">ऑफिस सिनेमा हॉल (लाइव YouTube प्लेयर)</h3>
+          <span style="font-size:11px;color:#94a3b8;">कोई भी YouTube वीडियो लिंक/ID डालें या बटन से चलाएँ</span>
+        </div>
+        <div class="tv-controls">
+          <input id="yt-input" type="text" placeholder="YouTube लिंक या ID पेस्ट करें (जैसे: dQw4w9WgXcQ)" />
+          <button class="btn active" onclick="playCustomYouTube()">चलाएँ</button>
+          <button class="btn" onclick="playYouTubePreset('jfKfPfyJRdk')">लो-फ़ाई म्यूज़िक</button>
+          <button class="btn" onclick="playYouTubePreset('5qap5aO4i9A')">स्टडी बीट्स</button>
+        </div>
+        <iframe id="yt-player" class="yt-frame" src="" allow="autoplay; encrypted-media" allowfullscreen></iframe>
       </div>
 
       <div id="agents-grid" class="grid"></div>
@@ -173,21 +221,21 @@
       <div id="chat-log" class="chat-log"></div>
       <div class="controls">
         <div class="quick">
-          <button class="btn" onclick="askAll12()">सबको बुलाओ (12/12)</button>
-          <button class="btn" onclick="bossSay('अगले 3 साथी अपना काम और आइडिया बताओ')">अगला ग्रुप</button>
-          <button class="btn" onclick="bossSay('नया वायरल Short टॉपिक और हुक सुझाओ')">नया टॉपिक</button>
-          <button class="btn" onclick="bossSay('लंच कर लो सब')">लंच</button>
-          <button class="btn active" onclick="openQueueModal()">🎬 वीडियो ऑर्डर भेजो</button>
+          <button class="btn" onclick="askAll15()">सभी 15 बुलाओ</button>
+          <button class="btn active" onclick="openQueueModal()">वीडियो ऑर्डर</button>
+          <button class="btn" onclick="autoCreatePart()">ऑटो पार्ट बनाओ</button>
+          <button class="btn" onclick="bossSay('आदित्य और तन्वी, Instagram और YouTube का स्टेटस बताओ')">YT/Insta स्टेटस</button>
         </div>
         <div class="input-row">
-          <button class="mic-btn" onclick="startMic()" title="माइक से बोलें">🎤</button>
-          <input id="boss-input" type="text" placeholder="नाम लें या सबको ऑर्डर दें..." onkeydown="if(event.key==='Enter') sendInput()" />
+          <button class="mic-btn" id="mic-toggle-btn" onclick="toggleContinuousMic()">माइक ON</button>
+          <input id="boss-input" type="text" placeholder="नाम लें या ऑर्डर लिखें..." onkeydown="if(event.key==='Enter') sendInput()" />
           <button class="send-btn" onclick="sendInput()">भेजें</button>
         </div>
       </div>
     </aside>
   </main>
 
+  <!-- Settings Modal -->
   <div id="settings-modal" class="modal">
     <div class="modal-box">
       <h3>Gemini API Key और आवाज़ जाँच</h3>
@@ -203,29 +251,39 @@
     </div>
   </div>
 
+  <!-- Brain Modal -->
   <div id="brain-modal" class="modal">
     <div class="modal-box">
-      <h3>ब्रेन / ट्रेनिंग नियम (सभी 12 एजेंट्स याद रखेंगे)</h3>
-      <p style="font-size:12px;color:#94a3b8;">यहाँ अपने चैनल के नियम, टोन, या कोई भी आदेश लिख दें। हर जवाब देते समय सभी 12 एजेंट्स इसे पढ़ेंगे।</p>
-      <textarea id="brain-rules" rows="6" placeholder="जैसे: हमेशा शुद्ध हिंदी में बोलें। अभी चैनल कनेक्ट नहीं है इसलिए झूठे व्यूज़ न बताएँ। सबको अपना और टीम का काम याद रहे।"></textarea>
+      <h3>ब्रेन / ट्रेनिंग नियम (सभी 15 एजेंट्स याद रखेंगे)</h3>
+      <textarea id="brain-rules" rows="6"></textarea>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button class="btn" onclick="toggleBrain()">बंद</button>
-        <button class="btn active" onclick="saveBrain()">मेमोरी में सेव करें</button>
+        <button class="btn active" onclick="saveBrain()">मेमोरी में सेव</button>
       </div>
     </div>
   </div>
 
-
+  <!-- Queue Modal -->
   <div id="queue-modal" class="modal">
     <div class="modal-box">
-      <h3>🎬 नया वीडियो ऑर्डर (12-एजेंट इंजन के लिए)</h3>
-      <p style="font-size:12px;color:#94a3b8;">यहाँ टॉपिक लिखें — यह सीधा Supabase की video_queue में सेव होगा और सभी 12 एजेंट्स इस पर काम करेंगे।</p>
-      <input id="queue-topic-input" type="text" placeholder="जैसे: अंतरिक्ष के 3 सबसे डरावने रहस्य" />
+      <h3>वीडियो ऑर्डर क्यू (15-एजेंट इंजन)</h3>
+      <input id="queue-topic-input" type="text" placeholder="टॉपिक लिखें या 'ऑटो पार्ट बनाओ' दबाएँ" />
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button class="btn" onclick="closeQueueModal()">बंद करें</button>
+        <button class="btn" onclick="closeQueueModal()">बंद</button>
         <button class="btn active" onclick="sendToQueue()">ऑर्डर भेजें</button>
       </div>
-      <div id="queue-list" class="voice-list" style="max-height:130px;">ऑर्डर लिस्ट लोड हो रही है...</div>
+      <div id="queue-list" class="voice-list">लोड हो रहा है...</div>
+    </div>
+  </div>
+
+  <!-- Channel Stats Modal -->
+  <div id="stats-modal" class="modal">
+    <div class="modal-box">
+      <h3>YouTube &amp; Instagram लाइव रिपोर्ट (Supabase)</h3>
+      <div id="stats-list" class="voice-list" style="max-height:220px;">डेटा लोड हो रहा है...</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn" onclick="closeStatsModal()">बंद</button>
+      </div>
     </div>
   </div>
 
@@ -235,28 +293,34 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     const agents = [
-      { id: 1, name: "आर्यन", en: "aryan", role: "CEO / मैनेजर", gender: "M", color: "#2563eb", pitch: 0.85, rate: 0.98, duty: "पूरी टीम को मैनेज करना और बॉस के ऑर्डर सही एजेंट को सौंपना" },
-      { id: 2, name: "विक्रम", en: "vikram", role: "ट्रेंड रिसर्चर", gender: "M", color: "#dc2626", pitch: 0.95, rate: 1.06, duty: "YouTube Shorts और Reels के लिए वायरल टॉपिक्स ढूँढना" },
-      { id: 3, name: "नेहा", en: "neha", role: "स्क्रिप्ट राइटर", gender: "F", color: "#db2777", pitch: 1.18, rate: 1.02, duty: "शुद्ध हिंदी देवनागरी में दमदार स्क्रिप्ट लिखना" },
-      { id: 4, name: "कबीर", en: "kabir", role: "हुक स्पेशलिस्ट", gender: "M", color: "#d97706", pitch: 1.05, rate: 1.10, duty: "पहले 3 सेकंड का रुकवाने वाला हुक बनाना" },
-      { id: 5, name: "रोहन", en: "rohan", role: "विज़ुअल डायरेक्टर", gender: "M", color: "#7c3aed", pitch: 0.88, rate: 0.96, duty: "हर सीन के लिए AI इमेज प्रॉम्प्ट तैयार करना" },
-      { id: 6, name: "प्रिया", en: "priya", role: "थंबनेल डिज़ाइनर", gender: "F", color: "#e11d48", pitch: 1.24, rate: 1.0, duty: "लॉन्ग वीडियो के लिए क्लिकेबल थंबनेल डिज़ाइन तय करना" },
-      { id: 7, name: "समीर", en: "sameer", role: "वीडियो एडिटर", gender: "M", color: "#059669", pitch: 0.80, rate: 0.94, duty: "वीडियो कट्स, ज़ूम, पेसिंग और एडिटिंग संभालना" },
-      { id: 8, name: "अंजलि", en: "anjali", role: "वॉइस और BGM", gender: "F", color: "#0891b2", pitch: 1.28, rate: 1.04, duty: "वॉइसओवर टोन और बैकग्राउंड म्यूज़िक चुनना" },
-      { id: 9, name: "राहुल", en: "rahul", role: "सबटाइटल/कैप्शन", gender: "M", color: "#4f46e5", pitch: 1.0, rate: 1.08, duty: "हर वीडियो में नया रंगीन सबटाइटल थीम सेट करना" },
-      { id: 10, name: "करण", en: "karan", role: "SEO और टाइटल", gender: "M", color: "#ca8a04", pitch: 0.92, rate: 1.02, duty: "वायरल टाइटल, डिस्क्रिप्शन और हैशटैग लिखना" },
-      { id: 11, name: "दीया", en: "diya", role: "QA / चेकर", gender: "F", color: "#be123c", pitch: 1.14, rate: 1.0, duty: "वीडियो बनने से पहले ग़लतियाँ और क्वालिटी चेक करना" },
-      { id: 12, name: "अमन", en: "aman", role: "पब्लिशर", gender: "M", color: "#0d9488", pitch: 0.90, rate: 0.98, duty: "YouTube/Instagram अपलोड टाइमिंग और पब्लिशिंग संभालना" }
+      { id: 1, name: "आर्यन", en: "aryan", role: "CEO / मैनेजर", gender: "M", color: "#2563eb", pitch: 0.85, rate: 0.98, duty: "पूरी 15-एजेंट टीम को मैनेज करना" },
+      { id: 2, name: "विक्रम", en: "vikram", role: "ट्रेंड रिसर्चर", gender: "M", color: "#dc2626", pitch: 0.95, rate: 1.06, duty: "वायरल टॉपिक्स ढूँढना" },
+      { id: 3, name: "नेहा", en: "neha", role: "स्क्रिप्ट राइटर", gender: "F", color: "#db2777", pitch: 1.18, rate: 1.02, duty: "पूरी हिंदी स्क्रिप्ट लिखना" },
+      { id: 4, name: "कबीर", en: "kabir", role: "हुक स्पेशलिस्ट", gender: "M", color: "#d97706", pitch: 1.05, rate: 1.10, duty: "पहले 3 सेकंड का हुक बनाना" },
+      { id: 5, name: "रोहन", en: "rohan", role: "विज़ुअल डायरेक्टर", gender: "M", color: "#7c3aed", pitch: 0.88, rate: 0.96, duty: "वीडियो सीन और क्लिप्स तय करना" },
+      { id: 6, name: "प्रिया", en: "priya", role: "थंबनेल डिज़ाइनर", gender: "F", color: "#e11d48", pitch: 1.24, rate: 1.0, duty: "थंबनेल टेक्स्ट और स्टाइल बनाना" },
+      { id: 7, name: "समीर", en: "sameer", role: "वीडियो एडिटर", gender: "M", color: "#059669", pitch: 0.80, rate: 0.94, duty: "कट्स, एडिटिंग और वीडियो रेंडर करना" },
+      { id: 8, name: "अंजलि", en: "anjali", role: "वॉइस और BGM", gender: "F", color: "#0891b2", pitch: 1.28, rate: 1.04, duty: "वॉइसओवर और म्यूज़िक चुनना" },
+      { id: 9, name: "राहुल", en: "rahul", role: "सबटाइटल/कैप्शन", gender: "M", color: "#4f46e5", pitch: 1.0, rate: 1.08, duty: "कैप्शन और टेक्स्ट ओवरले संभालना" },
+      { id: 10, name: "करण", en: "karan", role: "SEO और टाइटल", gender: "M", color: "#ca8a04", pitch: 0.92, rate: 1.02, duty: "वायरल टाइटल और हैशटैग लिखना" },
+      { id: 11, name: "दीया", en: "diya", role: "QA / चेकर", gender: "F", color: "#be123c", pitch: 1.14, rate: 1.0, duty: "क्वालिटी चेक और एरर पकड़ना" },
+      { id: 12, name: "अमन", en: "aman", role: "पब्लिशर", gender: "M", color: "#0d9488", pitch: 0.90, rate: 0.98, duty: "वीडियो शेड्यूल और अपलोड करना" },
+      { id: 13, name: "आदित्य", en: "aditya", role: "Instagram हेड", gender: "M", color: "#c026d3", pitch: 0.94, rate: 1.03, duty: "Instagram Reels के व्यूज़, रीच और ग्रोथ संभालना" },
+      { id: 14, name: "तन्वी", en: "tanvi", role: "YouTube हेड", gender: "F", color: "#e11d48", pitch: 1.20, rate: 1.02, duty: "YouTube Shorts व्यूज़, वॉचटाइम और एनालिटिक्स संभालना" },
+      { id: 15, name: "ऋषि", en: "rishi", role: "ऑटो-पायलट मैनेजर", gender: "M", color: "#0284c7", pitch: 0.87, rate: 1.0, duty: "अपने आप अगले वीडियो पार्ट्स तय करना और ऑर्डर चलाना" }
     ];
 
     let apiKey = localStorage.getItem("social_os_gemini_key") || "";
-    let brainRules = localStorage.getItem("social_os_brain_rules") || "हमेशा हिंदी में बोलें। अभी YouTube/Instagram कनेक्ट नहीं हैं, इसलिए झूठे व्यूज़ न बताएँ।";
+    let brainRules = localStorage.getItem("social_os_brain_rules") || "हमेशा हिंदी में बोलें। आपस में असली इंसानों की तरह नोंकझोंक, हँसी, तारीफ़ और स्मार्ट बहस करें।";
     let chatMemory = [];
     let roundIndex = 0;
     let cancelSpeechFlag = false;
     let autoTimer = null;
     let isTalking = false;
+    let micActive = false;
+    let recognition = null;
 
+    const stage = document.getElementById("office-stage");
     const grid = document.getElementById("agents-grid");
     const log = document.getElementById("chat-log");
 
@@ -280,12 +344,13 @@
     function renderAgents() {
       grid.innerHTML = agents.map(a => `
         <div class="card" id="agent-${a.id}" onclick="askSingle(${a.id})">
-          <div class="gender-tag">${a.gender === 'F' ? 'महिला' : 'पुरुष'}</div>
+          <div class="gender-tag">${a.gender === 'F' ? 'F' : 'M'}</div>
           <div class="emo-tag" id="emo-${a.id}">सीरियस</div>
           ${makeAvatar(a)}
           <div class="name">${a.name}</div>
           <div class="role">${a.role}</div>
           <div class="state-txt" id="st-${a.id}">तैयार</div>
+          <div class="desk-pc"></div>
           <div class="wave"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
         </div>
       `).join("");
@@ -314,7 +379,7 @@
       log.appendChild(div);
       log.scrollTop = log.scrollHeight;
       chatMemory.push(`${sender}: ${text}`);
-      if (chatMemory.length > 24) chatMemory.shift();
+      if (chatMemory.length > 26) chatMemory.shift();
       if (saveDb) {
         sb.from("office_messages").insert({ sender, role, message: text }).then(() => {});
       }
@@ -322,8 +387,7 @@
 
     async function loadHistory() {
       try {
-        const { data, error } = await sb.from("office_messages")
-          .select("*").order("id", { ascending: false }).limit(24);
+        const { data, error } = await sb.from("office_messages").select("*").order("id", { ascending: false }).limit(26);
         if (error) throw error;
         document.getElementById("db-status").textContent = "DB: जुड़ा है";
         document.getElementById("db-status").className = "pill ok";
@@ -342,21 +406,43 @@
 
     function setMode(mode, saveDb = true) {
       document.querySelectorAll("header .modes .btn:not(.gold):not(#auto-btn)").forEach(b => b.classList.remove("active"));
+      stage.classList.remove("mode-work", "mode-meeting", "mode-movie", "mode-lunch");
+      stage.classList.add("mode-" + mode);
+
       const map = {
-        work: [0, "वर्क मोड चालू है", "सभी 12 एजेंट्स अपने-अपने रोल पर काम करने को तैयार हैं।", false],
-        meeting: [1, "मीटिंग रूम चालू है", "सभी 12 एजेंट्स बारी-बारी से अपनी राय रखेंगे।", false],
-        movie: [2, "मूवी हॉल / ब्रेक टीवी", "सभी एजेंट्स ब्रेक टीवी के सामने आराम कर रहे हैं।", true],
-        lunch: [3, "लंच ब्रेक मोड", "सभी एजेंट्स लंच ब्रेक पर हैं।", false]
+        work: [0, "वर्क डेस्क चालू है (15/15 AI एजेंट्स)", "हर एजेंट अपने कंप्यूटर पर काम कर रहा है।", false],
+        meeting: [1, "मीटिंग रूम चालू है (लाइव चर्चा)", "सभी 15 एजेंट्स रणनीति और अगले पार्ट पर बहस कर रहे हैं।", false],
+        movie: [2, "मूवी हॉल / YouTube सिनेमा", "कोई भी YouTube गाना, कार्टून या फ़िल्म चलाकर देखें।", true],
+        lunch: [3, "लंच ब्रेक मोड (ऑटो शेड्यूल)", "सभी एजेंट्स अपने काम के हिसाब से बारी-बारी से ब्रेक ले रहे हैं।", false]
       };
       const [idx, title, sub, tv] = map[mode] || map.work;
       document.querySelectorAll("header .modes .btn:not(.gold):not(#auto-btn)")[idx].classList.add("active");
       document.getElementById("mode-title").innerText = title;
       document.getElementById("mode-sub").innerText = sub;
       document.getElementById("tv-screen").classList.toggle("show", tv);
+
+      if (tv && !document.getElementById("yt-player").src) {
+        playYouTubePreset("jfKfPfyJRdk");
+      }
       if (saveDb) {
         sb.from("office_state").upsert({ id: 1, mode, updated_at: new Date().toISOString() }).then(() => {});
         addMsg("सिस्टम", `ऑफिस मोड बदला गया → ${title}`, "", true, "system");
       }
+    }
+
+    function extractYouTubeId(input) {
+      const m = input.match(/(?:v=|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : input.trim();
+    }
+    function playYouTubePreset(id) {
+      document.getElementById("yt-player").src = `https://www.youtube.com/embed/${id}?autoplay=1`;
+    }
+    function playCustomYouTube() {
+      const val = document.getElementById("yt-input").value.trim();
+      if (!val) return;
+      const id = extractYouTubeId(val);
+      playYouTubePreset(id);
+      addMsg("सिस्टम", `मूवी हॉल में YouTube वीडियो शुरू किया गया (${id})।`, "", true, "system");
     }
 
     function pickVoice(gender) {
@@ -374,7 +460,7 @@
       const hi = voices.filter(v => v.lang.toLowerCase().includes("hi") || v.lang.toLowerCase().includes("en-in"));
       document.getElementById("voice-list").innerHTML = hi.length
         ? hi.map(v => `• ${v.name} (${v.lang})`).join("<br>")
-        : "इस ब्राउज़र में कोई हिंदी आवाज़ नहीं मिली। Edge ब्राउज़र में Male (Madhur) और Female (Swara) दोनों मिलती हैं।";
+        : "इस ब्राउज़र में कोई हिंदी आवाज़ नहीं मिली।";
     }
 
     function stopSpeaking() {
@@ -392,7 +478,7 @@
         if (card) card.classList.add("speaking");
         setAgentVisual(agent, emo, "बोल रहा है...");
         if (!("speechSynthesis" in window)) {
-          setTimeout(() => { card && card.classList.remove("speaking"); setAgentVisual(agent, emo, "तैयार"); resolve(); }, 1700);
+          setTimeout(() => { card && card.classList.remove("speaking"); setAgentVisual(agent, emo, "तैयार"); resolve(); }, 1600);
           return;
         }
         const u = new SpeechSynthesisUtterance(text);
@@ -426,7 +512,7 @@
       brainRules = document.getElementById("brain-rules").value.trim();
       localStorage.setItem("social_os_brain_rules", brainRules);
       toggleBrain();
-      addMsg("सिस्टम", "नए ट्रेनिंग नियम सभी 12 एजेंट्स की मेमोरी में सेव हो गए!", "", true, "system");
+      addMsg("सिस्टम", "नए नियम सभी 15 एजेंट्स की मेमोरी में सेव हो गए!", "", true, "system");
     }
 
     function toggleAuto() {
@@ -445,34 +531,8 @@
       }
     }
 
-    function findMentionedAgents(text) {
-      const low = text.toLowerCase();
-      if (text.includes("सब") || text.includes("12") || low.includes("all")) return agents;
-      const hits = agents.filter(a => text.includes(a.name) || low.includes(a.en));
-      if (hits.length) return hits;
-      const group = [];
-      for (let i = 0; i < 3; i++) {
-        group.push(agents[(roundIndex + i) % agents.length]);
-      }
-      roundIndex = (roundIndex + 3) % agents.length;
-      return group;
-    }
-
-    function askAll12() {
-      bossSay("सभी 12 लोग एक-एक करके अपना नाम, काम और एक छोटा सुझाव दो", agents);
-    }
-
-    function askSingle(id) {
-      const a = agents.find(x => x.id === id);
-      if (a) bossSay(`${a.name}, अपना नाम, काम और अभी क्या कर सकते हो बताओ`, [a]);
-    }
-
-    function sendInput() {
-      const inp = document.getElementById("boss-input");
-      const text = inp.value.trim();
-      if (!text) return;
-      inp.value = "";
-      bossSay(text);
+    function pickRandomAgents(count = 3) {
+      return [...agents].sort(() => Math.random() - 0.5).slice(0, count);
     }
 
     async function callGemini(prompt) {
@@ -496,169 +556,174 @@
       throw new Error(lastErr);
     }
 
-
-    function pickRandomAgents(count = 3) {
-      const shuffled = [...agents].sort(() => Math.random() - 0.5);
-      return shuffled.slice(0, count);
-    }
-
     async function autoTeamChatter() {
       if (!apiKey || isTalking) return;
       isTalking = true;
       cancelSpeechFlag = false;
       const picks = pickRandomAgents(3);
-      const moodThemes = [
-        "किसी एक बात पर हल्की बहस और नोंकझोंक करो",
-        "मज़ाकिया टांग-खिंचाई और हँसी-मज़ाक करो",
-        "आपस में दोस्ती, प्यार, या एक-दूसरे के काम की तारीफ़ करो",
-        "कोई एक एजेंट दूसरे से अचानक कोई दिलचस्प सवाल पूछे और बाकी रिएक्ट करें",
-        "कोई एक एजेंट काम के तनाव में थोड़ा गुस्सा हो और दूसरा उसे शांत करे"
-      ];
-      const theme = moodThemes[Math.floor(Math.random() * moodThemes.length)];
       const directory = agents.map(a => `${a.name} (${a.role})`).join(", ");
-      const recent = chatMemory.slice(-10).join("\n");
-
       const prompt = `
-Tum Social-OS AI Virtual Office ke asli insaan jaise employees ho.
-Team: ${directory}
-Abhi aapas me sirf ye log bolenge (EK-DUSRE KA NAAM LEKAR baat karo): ${picks.map(p => p.name).join(", ")}
-
-Aaj ka mood/topic: ${theme}
-Recent chat (repeat mat karna):
-${recent}
-
-STRICT RULES:
-- Boss (Ankit) ko beech me mat laao aur na unka koi fake message maano. Ye tum sabki aapsi live office baatcheet hai.
-- "Main aisa bana dunga", "main ye kar dunga", "main best karunga" jaise boring aur repeated dialogues BILKUL MAT BOLO.
-- Bilkul asli dost/colleagues ki tarah baat karo: hansi, mazak, halki ladai, gussa, pyar, tareef, sawal-jawab sab chalega.
-- Har line chhoti (1 sentence) aur punchy Hindi me ho.
-- emotion sirf inme se ek rakho: "सीरियस", "खुश", "उत्साहित", "गुस्सा", "हँसी", "मज़ाकिया", "प्यार/तारीफ़", "नाराज़गी"
-
-Reply strictly as JSON array:
-[{"name":"agent name","emotion":"हँसी","line":"line"}]
+Tum Social-OS ki 15-agent team ho: ${directory}
+Abhi aapas me sirf ye log bolenge: ${picks.map(p => p.name).join(", ")}
+Boss (Ankit) ko beech me mat laao. Aapas me ek-dusre ka naam lekar natural insaan ki tarah hansi, mazak, gussa, tareef ya YouTube/Instagram growth par chhoti baat karo.
+emotion sirf inme se ek rakho: "सीरियस", "खुश", "उत्साहित", "गुस्सा", "हँसी", "मज़ाकिया", "प्यार/तारीफ़", "नाराज़गी"
+Reply strictly as JSON array: [{"name":"agent name","emotion":"हँसी","line":"line"}]
 `;
       try {
         const textOut = await callGemini(prompt);
         let clean = textOut.replace(/```json|```/g, "").trim();
-        const s = clean.indexOf("[");
-        const e = clean.lastIndexOf("]");
+        const s = clean.indexOf("["), e = clean.lastIndexOf("]");
         if (s !== -1 && e !== -1) clean = clean.slice(s, e + 1);
         const replies = JSON.parse(clean);
         for (const r of replies) {
           if (cancelSpeechFlag) break;
           const ag = agents.find(a => a.name === r.name) || picks[0];
-          const emo = r.emotion || "हँसी";
-          addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, emo);
-          await speakAsync(ag, r.line, emo);
+          addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, r.emotion || "हँसी");
+          await speakAsync(ag, r.line, r.emotion || "हँसी");
         }
       } catch (err) {
-        addMsg("सिस्टम", `ऑटो बातचीत में दिक्कत: ${err.message}`, "err");
+        addMsg("सिस्टम", `ऑटो बातचीत एरर: ${err.message}`, "err");
       } finally {
         isTalking = false;
       }
+    }
+
+    function findMentionedAgents(text) {
+      const low = text.toLowerCase();
+      if (text.includes("सब") || text.includes("15") || low.includes("all")) return agents;
+      const hits = agents.filter(a => text.includes(a.name) || low.includes(a.en));
+      if (hits.length) return hits;
+      const group = [];
+      for (let i = 0; i < 3; i++) group.push(agents[(roundIndex + i) % agents.length]);
+      roundIndex = (roundIndex + 3) % agents.length;
+      return group;
+    }
+
+    function askAll15() {
+      bossSay("सभी 15 लोग एक-एक करके अपना नाम और काम संक्षेप में बताओ", agents);
+    }
+    function askSingle(id) {
+      const a = agents.find(x => x.id === id);
+      if (a) bossSay(`${a.name}, अपना नाम और काम बताओ`, [a]);
+    }
+    function sendInput() {
+      const inp = document.getElementById("boss-input");
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      bossSay(text);
     }
 
     async function bossSay(text, forcedPicks = null) {
       isTalking = true;
       cancelSpeechFlag = false;
       addMsg("अंकित (Boss)", text, "boss", true, "boss");
-      if (text.includes("लंच")) return setMode("lunch", true);
-      if (text.includes("मूवी")) return setMode("movie", true);
-      if (text.includes("काम पर लग")) return setMode("work", true);
+      if (text.includes("लंच")) { isTalking = false; return setMode("lunch", true); }
+      if (text.includes("मूवी")) { isTalking = false; return setMode("movie", true); }
+      if (text.includes("काम पर लग")) { isTalking = false; return setMode("work", true); }
 
-      if (!apiKey) return addMsg("सिस्टम", "पहले ऊपर 'API & वॉइस' बटन में अपनी Gemini API Key डालें।", "err");
+      if (!apiKey) { isTalking = false; return addMsg("सिस्टम", "पहले 'API & वॉइस' में Gemini API Key डालें।", "err"); }
 
       const picks = forcedPicks || findMentionedAgents(text);
       const directory = agents.map(a => `${a.name} (${a.role}): ${a.duty}`).join("\n");
-      const recent = chatMemory.slice(-16).join("\n");
-
       const prompt = `
-Tum Social-OS AI Virtual Office ki 12-agent team ho.
-Permanent Training Rules (HAMESHA FOLLOW KARO):
-${brainRules}
-
-Full 12-Agent Team Directory:
-${directory}
-
-Recent Memory (Supabase):
-${recent}
-
-Boss (Ankit) ne kaha: "${text}"
-
-Ye agents jawab denge (SABHI ka jawab zaroori hai, ek bhi mat chhodna):
-${picks.map(p => p.name).join(", ")}
-
-Har agent apne role aur mood ke hisaab se 1 chhoti natural, emotional Hindi line me jawab de.
-IMPORTANT: "Main aisa bana dunga / main ye kar dunga" jaise boring aur repeated lines BILKUL mat bolo. Aapas me ek-dusre ka naam lekar natural insaan ki tarah hansi, gussa, mazak, tareef ya behas ke saath jawab do.
-emotion sirf inme se ek rakho: "सीरियस", "खुश", "उत्साहित", "गुस्सा", "हँसी", "मज़ाकिया", "प्यार/तारीफ़", "नाराज़गी"
-
-Reply strictly as JSON array:
-[{"name":"agent name","emotion":"खुश","line":"jawab"}]
+Tum Social-OS AI Virtual Office ki 15-agent team ho.
+Rules: ${brainRules}
+Directory:\n${directory}
+Recent:\n${chatMemory.slice(-14).join("\n")}
+Boss (Ankit): "${text}"
+Sirf ye agents jawab denge: ${picks.map(p => p.name).join(", ")}.
+Reply strictly as JSON array: [{"name":"agent name","emotion":"सीरियस","line":"jawab"}]
 `;
-
       try {
         const textOut = await callGemini(prompt);
         let clean = textOut.replace(/```json|```/g, "").trim();
-        const s = clean.indexOf("[");
-        const e = clean.lastIndexOf("]");
+        const s = clean.indexOf("["), e = clean.lastIndexOf("]");
         if (s !== -1 && e !== -1) clean = clean.slice(s, e + 1);
         const replies = JSON.parse(clean);
         for (const r of replies) {
           if (cancelSpeechFlag) break;
           const ag = agents.find(a => a.name === r.name) || picks[0];
-          const emo = r.emotion || "सीरियस";
-          addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, emo);
-          await speakAsync(ag, r.line, emo);
+          addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, r.emotion || "सीरियस");
+          await speakAsync(ag, r.line, r.emotion || "सीरियस");
         }
       } catch (err) {
-        addMsg("API Error", `जवाब नहीं मिल पाया: ${err.message}`, "err");
+        addMsg("API Error", err.message, "err");
       } finally {
         isTalking = false;
       }
     }
 
+    async function autoCreatePart() {
+      if (!apiKey) return addMsg("सिस्टम", "ऑटो पार्ट बनाने के लिए पहले API Key सेव करें।", "err");
+      addMsg("ऋषि (ऑटो-पायलट)", "अगला नया वायरल पार्ट और टॉपिक खुद तय कर रहा हूँ...", "", true, "ऑटो-पायलट मैनेजर");
+      try {
+        const textOut = await callGemini('Ek romanchak Hindi Short video topic aur part number suggest karo. Reply JSON: {"topic":"..."}');
+        let clean = textOut.replace(/```json|```/g, "").trim();
+        const obj = JSON.parse(clean.slice(clean.indexOf("{"), clean.lastIndexOf("}") + 1));
+        await sb.from("video_queue").insert({ topic: obj.topic, status: "pending", created_by: "Rishi (Auto-Pilot)" });
+        addMsg("ऋषि (ऑटो-पायलट)", `नया ऑटो ऑर्डर क्यू में जोड़ दिया गया: "${obj.topic}" [pending]`, "", true, "ऑटो-पायलट मैनेजर");
+      } catch (e) {
+        addMsg("सिस्टम", "ऑटो पार्ट एरर: " + e.message, "err");
+      }
+    }
 
-    function openQueueModal() {
-      document.getElementById("queue-modal").classList.add("show");
-      loadQueueList();
-    }
-    function closeQueueModal() {
-      document.getElementById("queue-modal").classList.remove("show");
-    }
+    function openQueueModal() { document.getElementById("queue-modal").classList.add("show"); loadQueueList(); }
+    function closeQueueModal() { document.getElementById("queue-modal").classList.remove("show"); }
     async function loadQueueList() {
       const box = document.getElementById("queue-list");
-      try {
-        const { data, error } = await sb.from("video_queue").select("id,topic,status").order("id", { ascending: false }).limit(8);
-        if (error) throw error;
-        box.innerHTML = (data && data.length)
-          ? data.map(q => `• #${q.id} — ${q.topic} <b>[${q.status}]</b>`).join("<br>")
-          : "अभी कोई वीडियो ऑर्डर नहीं है।";
-      } catch (e) {
-        box.innerHTML = "लोड करने में एरर: " + e.message;
-      }
+      const { data } = await sb.from("video_queue").select("id,topic,status").order("id", { ascending: false }).limit(10);
+      box.innerHTML = (data && data.length) ? data.map(q => `• #${q.id} — ${q.topic} <b>[${q.status}]</b>`).join("<br>") : "कोई ऑर्डर नहीं है।";
     }
     async function sendToQueue() {
       const inp = document.getElementById("queue-topic-input");
       const topic = inp.value.trim();
       if (!topic) return;
-      try {
-        const { error } = await sb.from("video_queue").insert({ topic, status: "pending", created_by: "Ankit (Boss)" });
-        if (error) throw error;
-        inp.value = "";
-        addMsg("सिस्टम", `🎬 नया वीडियो ऑर्डर इंजन को भेजा गया: "${topic}" [pending]`, "", true, "system");
-        loadQueueList();
-      } catch (e) {
-        addMsg("सिस्टम", "ऑर्डर भेजने में एरर: " + e.message, "err");
-      }
+      await sb.from("video_queue").insert({ topic, status: "pending", created_by: "Ankit (Boss)" });
+      inp.value = "";
+      addMsg("सिस्टम", `नया वीडियो ऑर्डर भेजा गया: "${topic}"`, "", true, "system");
+      loadQueueList();
     }
 
-    function startMic() {
+    function openStatsModal() { document.getElementById("stats-modal").classList.add("show"); loadStats(); }
+    function closeStatsModal() { document.getElementById("stats-modal").classList.remove("show"); }
+    async function loadStats() {
+      const box = document.getElementById("stats-list");
+      const { data } = await sb.from("channel_stats").select("*").order("id", { ascending: false }).limit(10);
+      box.innerHTML = (data && data.length)
+        ? data.map(s => `• [${s.platform}] ${s.video_title || 'वीडियो'} — Views: <b>${s.views}</b> | Likes: ${s.likes}`).join("<br>")
+        : "अभी YouTube/Instagram डेटा सिंक नहीं हुआ है। जैसे ही API जुड़ेगी, आदित्य और तन्वी यहाँ लाइव व्यूज़ दिखाएँगे।";
+    }
+
+    // Continuous Toggleable Microphone (Never stops until user clicks OFF)
+    function toggleContinuousMic() {
+      const btn = document.getElementById("mic-toggle-btn");
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) return addMsg("सिस्टम", "इस ब्राउज़र में माइक सपोर्ट नहीं है।", "err");
-      const rec = new SR();
-      rec.lang = "hi-IN";
-      rec.onresult = (e) => bossSay(e.results[0][0].transcript);
-      rec.start();
+
+      if (micActive) {
+        micActive = false;
+        if (recognition) recognition.stop();
+        btn.textContent = "माइक ON";
+        btn.classList.remove("on");
+        return;
+      }
+
+      micActive = true;
+      btn.textContent = "माइक OFF";
+      btn.classList.add("on");
+      recognition = new SR();
+      recognition.lang = "hi-IN";
+      recognition.continuous = true;
+      recognition.interimResults = false;
+      recognition.onresult = (e) => {
+        const last = e.results[e.results.length - 1][0].transcript.trim();
+        if (last) bossSay(last);
+      };
+      recognition.onend = () => {
+        if (micActive) recognition.start();
+      };
+      recognition.start();
     }
 
     if ("speechSynthesis" in window) window.speechSynthesis.onvoiceschanged = () => {};
