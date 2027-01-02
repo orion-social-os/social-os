@@ -334,6 +334,7 @@
     let brainRules = localStorage.getItem("social_os_brain_rules") || "हमेशा हिंदी में बोलें। आपस में असली इंसानों की तरह नोंकझोंक, हँसी, तारीफ़ और स्मार्ट बहस करें।";
     let chatMemory = [];
     let roundIndex = 0;
+    let lastSpokenAgent = null;
     let cancelSpeechFlag = false;
     let autoTimer = null;
     let isTalking = false;
@@ -507,6 +508,7 @@
         document.querySelectorAll(".card").forEach(c => c.classList.remove("speaking"));
         const card = document.getElementById("agent-" + agent.id);
         if (card) card.classList.add("speaking");
+        lastSpokenAgent = agent;
         setAgentVisual(agent, emo, "बोल रहा है...");
         if (!("speechSynthesis" in window)) {
           setTimeout(() => { card && card.classList.remove("speaking"); setAgentVisual(agent, emo, "तैयार"); resolve(); }, 1600);
@@ -621,12 +623,15 @@ Reply strictly as JSON array: [{"name":"agent name","emotion":"हँसी","li
 
     function findMentionedAgents(text) {
       const low = text.toLowerCase();
-      if (text.includes("सब") || text.includes("15") || low.includes("all")) return agents;
+      if (text.includes("सभी") || text.includes("सब लोग") || text.includes("15") || low.includes("all")) return agents;
       const hits = agents.filter(a => text.includes(a.name) || low.includes(a.en));
       if (hits.length) return hits;
+      if ((text.includes("तुम") || text.includes("पहले तुम") || text.includes("तुम्हारा") || text.includes("आप")) && lastSpokenAgent) {
+        return [lastSpokenAgent];
+      }
       const group = [];
-      for (let i = 0; i < 3; i++) group.push(agents[(roundIndex + i) % agents.length]);
-      roundIndex = (roundIndex + 3) % agents.length;
+      for (let i = 0; i < 2; i++) group.push(agents[(roundIndex + i) % agents.length]);
+      roundIndex = (roundIndex + 2) % agents.length;
       return group;
     }
 
@@ -663,7 +668,7 @@ Rules: ${brainRules}
 Directory:\n${directory}
 Recent:\n${chatMemory.slice(-14).join("\n")}
 Boss (Ankit): "${text}"
-Sirf ye agents jawab denge: ${picks.map(p => p.name).join(", ")}.
+STRICT RULE: SIRF aur SIRF ye agent jawab denge: ${picks.map(p => p.name).join(", ")}. Kisi aur agent (jaise Aryan/CEO) ko beech me BILKUL mat laana.
 IMPORTANT: Har line sirf 1 chhote aur punchy sentence (max 12-15 shabd) me rakho taaki awaaz turant aur fast aaye. Reply strictly as JSON array: [{"name":"agent name","emotion":"सीरियस","line":"jawab"}]
 `;
       try {
