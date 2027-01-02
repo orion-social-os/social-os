@@ -515,36 +515,72 @@
       agents.forEach(a => setAgentVisual(a, "सीरियस", "तैयार"));
     }
 
-    function speakAsync(agent, text, emo) {
+    function speakAsync(agent, text, emo, onStartCallback = null) {
       return new Promise(resolve => {
         if (cancelSpeechFlag) return resolve();
+
+        // Clear all previous speaking highlights
         document.querySelectorAll(".card").forEach(c => c.classList.remove("speaking"));
+        agents.forEach(a => {
+          const st = document.getElementById("st-" + a.id);
+          if (st && st.textContent === "बोल रहा है...") st.textContent = "तैयार";
+        });
+
         const card = document.getElementById("agent-" + agent.id);
-        if (card) card.classList.add("speaking");
         lastSpokenAgent = agent;
-        setAgentVisual(agent, emo, "बोल रहा है...");
+
         if (!("speechSynthesis" in window)) {
-          setTimeout(() => { card && card.classList.remove("speaking"); setAgentVisual(agent, emo, "तैयार"); resolve(); }, 1600);
+          if (onStartCallback) onStartCallback();
+          if (card) card.classList.add("speaking");
+          setAgentVisual(agent, emo, "बोल रहा है...");
+          setTimeout(() => {
+            if (card) card.classList.remove("speaking");
+            setAgentVisual(agent, emo, "तैयार");
+            resolve();
+          }, Math.max(2000, text.length * 70));
           return;
         }
+
         const u = new SpeechSynthesisUtterance(text);
         u.lang = "hi-IN";
         const v = pickVoice(agent.gender);
         if (v) u.voice = v;
-        u.pitch = agent.pitch;
+        u.pitch = agent.pitch || 1.0;
         u.rate = agent.rate || 1.0;
+
+        let started = false;
+        const triggerStart = () => {
+          if (started) return;
+          started = true;
+          if (onStartCallback) onStartCallback();
+          if (card) card.classList.add("speaking");
+          setAgentVisual(agent, emo, "बोल रहा है...");
+        };
+
         let finished = false;
         const done = () => {
           if (finished) return;
           finished = true;
           clearTimeout(safetyTimer);
-          card && card.classList.remove("speaking");
+          clearTimeout(startFallback);
+          if (card) card.classList.remove("speaking");
           setAgentVisual(agent, emo, "तैयार");
           resolve();
         };
-        const safetyTimer = setTimeout(done, 7000);
+
+        // Smart safety timer based on actual text length (never cuts off animation early!)
+        const estimatedMs = Math.max(12000, text.length * 160);
+        const safetyTimer = setTimeout(done, estimatedMs);
+        // Fallback if browser delays onstart event
+        const startFallback = setTimeout(triggerStart, 600);
+
+        u.onstart = () => {
+          clearTimeout(startFallback);
+          triggerStart();
+        };
         u.onend = done;
         u.onerror = done;
+
         try { window.speechSynthesis.resume(); } catch (e) {}
         window.speechSynthesis.speak(u);
       });
@@ -678,8 +714,9 @@ Reply strictly as JSON array: [{"name":"agent name","emotion":"हँसी","li
         for (const r of mergedReplies) {
           if (cancelSpeechFlag) break;
           const ag = agents.find(a => (r.name || '').includes(a.name) || (r.name || '').toLowerCase().includes(a.en)) || picks[0];
-          addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, r.emotion || "हँसी");
-          await speakAsync(ag, r.line, r.emotion || "हँसी");
+          await speakAsync(ag, r.line, r.emotion || "हँसी", () => {
+            addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, r.emotion || "हँसी");
+          });
         }
       } catch (err) {
         addMsg("सिस्टम", `ऑटो बातचीत एरर: ${err.message}`, "err");
@@ -757,8 +794,9 @@ STRICT FORMAT RULE: Har selected agent ka SIRF 1 HI object/message banao — ek 
         for (const r of replies) {
           if (cancelSpeechFlag) break;
           const ag = r.agent;
-          addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, r.emotion || "सीरियस");
-          await speakAsync(ag, r.line, r.emotion || "सीरियस");
+          await speakAsync(ag, r.line, r.emotion || "सीरियस", () => {
+            addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, r.emotion || "सीरियस");
+          });
         }
       } catch (err) {
         addMsg("API Error", err.message, "err");
