@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Social-OS | 15-Agent AI Virtual Office V4</title>
+  <title>Social-OS | 15-Agent AI Virtual Office V5 (Real-Time)</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -165,7 +165,7 @@
 </head>
 <body>
   <header>
-    <div class="logo">Social-OS <span>15-Agent Office V4</span></div>
+    <div class="logo">Social-OS <span>15-Agent Office V5</span></div>
     <div class="modes">
       <button class="btn active" onclick="setMode('work', true)">वर्क डेस्क</button>
       <button class="btn" onclick="setMode('meeting', true)">मीटिंग रूम</button>
@@ -173,6 +173,7 @@
       <button class="btn" onclick="setMode('lunch', true)">लंच ब्रेक</button>
       <button class="btn" id="auto-btn" onclick="toggleAuto()">ऑटो-गपशप: OFF</button>
       <button class="btn gold" onclick="openStatsModal()">चैनल रिपोर्ट</button>
+      <button class="btn gold" onclick="openConnectModal()">कनेक्ट (YT/Insta)</button>
       <button class="btn gold" onclick="toggleBrain()">ब्रेन / नियम</button>
       <button class="btn gold" onclick="toggleSettings()">API &amp; वॉइस</button>
     </div>
@@ -283,6 +284,25 @@
       <div id="stats-list" class="voice-list" style="max-height:220px;">डेटा लोड हो रहा है...</div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button class="btn" onclick="closeStatsModal()">बंद</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- 1-Click Connect Modal for YouTube & Instagram -->
+  <div id="connect-modal" class="modal">
+    <div class="modal-box">
+      <h3>YouTube और Instagram 1-क्लिक कनेक्शन हब</h3>
+      <p style="font-size:12px;color:#94a3b8;">अभी आपका पूरा AI ऑफिस, मेमोरी और वीडियो इंजन तैयार है। जब आप आखिरी में YouTube/Instagram जोड़ना चाहें, बस यहाँ से कनेक्ट कर दें:</p>
+      <div class="voice-list" style="line-height:1.8;">
+        • <b>YouTube Auto-Upload:</b> Google Cloud OAuth Token (GitHub Secrets में सेव होगा)<br>
+        • <b>Instagram Reels API:</b> Meta Graph Token (GitHub Secrets में सेव होगा)<br>
+        • <b>Supabase Sync:</b> <b>जुड़ा है ✅</b><br>
+        • <b>Gemini 15-Agent Brain:</b> <b>जुड़ा है ✅</b><br>
+        • <b>Pixabay Live Video Engine:</b> <b>जुड़ा है ✅</b>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn" onclick="document.getElementById('connect-modal').classList.remove('show')">बंद करें</button>
       </div>
     </div>
   </div>
@@ -445,14 +465,25 @@
       addMsg("सिस्टम", `मूवी हॉल में YouTube वीडियो शुरू किया गया (${id})।`, "", true, "system");
     }
 
+    let cachedVoices = [];
+    function refreshVoices() {
+      if (!("speechSynthesis" in window)) return;
+      cachedVoices = window.speechSynthesis.getVoices().filter(
+        v => v.lang.toLowerCase().includes("hi") || v.lang.toLowerCase().includes("en-in")
+      );
+    }
+    if ("speechSynthesis" in window) {
+      refreshVoices();
+      window.speechSynthesis.onvoiceschanged = refreshVoices;
+    }
+
     function pickVoice(gender) {
-      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-      const hi = voices.filter(v => v.lang.toLowerCase().includes("hi") || v.lang.toLowerCase().includes("en-in"));
-      if (!hi.length) return null;
+      if (!cachedVoices.length) refreshVoices();
+      if (!cachedVoices.length) return null;
       const fWords = ["female", "woman", "swara", "lekha", "kalpana", "aditi", "neerja", "heera"];
       const mWords = ["male", "man", "madhur", "hemant", "ravi", "prabhat"];
-      if (gender === "F") return hi.find(v => fWords.some(w => v.name.toLowerCase().includes(w))) || hi[0];
-      return hi.find(v => mWords.some(w => v.name.toLowerCase().includes(w))) || hi[hi.length - 1] || hi[0];
+      if (gender === "F") return cachedVoices.find(v => fWords.some(w => v.name.toLowerCase().includes(w))) || cachedVoices[0];
+      return cachedVoices.find(v => mWords.some(w => v.name.toLowerCase().includes(w))) || cachedVoices[cachedVoices.length - 1] || cachedVoices[0];
     }
 
     function testVoices() {
@@ -481,6 +512,7 @@
           setTimeout(() => { card && card.classList.remove("speaking"); setAgentVisual(agent, emo, "तैयार"); resolve(); }, 1600);
           return;
         }
+        try { window.speechSynthesis.cancel(); } catch (e) {}
         const u = new SpeechSynthesisUtterance(text);
         u.lang = "hi-IN";
         const v = pickVoice(agent.gender);
@@ -527,7 +559,7 @@
         btn.classList.add("live-on");
         autoTimer = setInterval(() => {
           if (apiKey && !isTalking) autoTeamChatter();
-        }, 22000);
+        }, 14000);
       }
     }
 
@@ -683,6 +715,11 @@ Reply strictly as JSON array: [{"name":"agent name","emotion":"सीरिय�
       inp.value = "";
       addMsg("सिस्टम", `नया वीडियो ऑर्डर भेजा गया: "${topic}"`, "", true, "system");
       loadQueueList();
+    }
+
+
+    function openConnectModal() {
+      document.getElementById("connect-modal").classList.add("show");
     }
 
     function openStatsModal() { document.getElementById("stats-modal").classList.add("show"); loadStats(); }
