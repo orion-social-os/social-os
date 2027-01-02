@@ -27,24 +27,51 @@ def log_office(sender, role, message):
     except Exception:
         pass
 
+def get_available_models():
+    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={GEMINI_API_KEY}"
+    try:
+        with urllib.request.urlopen(url, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        usable = []
+        for m in data.get("models", []):
+            name = m.get("name", "")
+            methods = m.get("supportedGenerationMethods", [])
+            if "generateContent" in methods and "gemini" in name.lower():
+                usable.append(name)
+        print("Available Gemini models for this key:", usable[:10])
+        return usable
+    except Exception as e:
+        print("Could not list models:", e)
+        return []
+
 def call_gemini(prompt):
     if not GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY missing!")
-    models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash-latest", "gemini-1.5-flash"]
+    models = get_available_models()
+    if not models:
+        models = [
+            "models/gemini-2.5-flash",
+            "models/gemini-2.0-flash",
+            "models/gemini-1.5-flash",
+            "models/gemini-pro"
+        ]
+    # Prefer flash models first for speed
+    models.sort(key=lambda x: (0 if "flash" in x.lower() else 1, x))
     payload = json.dumps({
         "contents": [{"parts": [{"text": prompt}]}]
     }).encode("utf-8")
     last_err = None
     for m in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={GEMINI_API_KEY}"
+        m_clean = m if m.startswith("models/") else f"models/{m}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/{m_clean}:generateContent?key={GEMINI_API_KEY}"
         req = urllib.request.Request(url, data=payload, method="POST", headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=45) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-            print(f"Gemini responded using model: {m}")
+            print(f"SUCCESS using model: {m_clean}")
             return data["candidates"][0]["content"]["parts"][0]["text"].strip()
         except Exception as e:
-            print(f"Model {m} skipped: {e}")
+            print(f"Model {m_clean} skipped: {e}")
             last_err = e
     raise last_err
 
