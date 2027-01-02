@@ -40,7 +40,7 @@ def generate_voice_elevenlabs(text, out_path="voice.mp3"):
     payload = json.dumps({
         "text": text,
         "model_id": "eleven_multilingual_v2",
-        "voice_settings": {"stability": 0.42, "similarity_boost": 0.85, "style": 0.65, "use_speaker_boost": True}
+        "voice_settings": {"stability": 0.28, "similarity_boost": 0.88, "style": 0.85, "use_speaker_boost": True}
     }).encode("utf-8")
     req = urllib.request.Request(url, data=payload, method="POST", headers={
         "xi-api-key": ELEVENLABS_API_KEY,
