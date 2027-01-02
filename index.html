@@ -592,6 +592,35 @@
       return [...agents].sort(() => Math.random() - 0.5).slice(0, count);
     }
 
+
+    async function getLiveSystemContext() {
+      let queueSummary = "कोई वीडियो ऑर्डर नहीं है।";
+      let statsSummary = "YouTube और Instagram API अभी कनेक्ट नहीं हैं (0 लाइव व्यूज़)।";
+      try {
+        const { data: q } = await sb.from("video_queue").select("id,topic,status").order("id", { ascending: false }).limit(5);
+        if (q && q.length) {
+          queueSummary = q.map(x => `#${x.id} "${x.topic}" [${x.status}]`).join(" | ");
+        }
+        const { data: s } = await sb.from("channel_stats").select("platform,video_title,views,likes").order("id", { ascending: false }).limit(3);
+        if (s && s.length) {
+          statsSummary = s.map(x => `${x.platform}: ${x.views} views, ${x.likes} likes`).join(" | ");
+        }
+      } catch (e) {}
+
+      return `
+=== LIVE REAL SYSTEM STATUS (ISKE BAHAR KOI JHOOT YA FAKE BAAT BILKUL MAT BOLNA) ===
+- Supabase Database: CONNECTED (असली डेटाबेस चालू है)
+- GitHub Actions 15-Agent Engine: READY
+- Pixabay Live Video Renderer (make_reel.py): CONNECTED (बिना वॉटरमार्क HD क्लिप्स)
+- YouTube Data API (Auto-Upload): NOT CONNECTED YET (अभी जुड़ा नहीं है — कोई वीडियो YouTube पर अपलोड नहीं हुआ है)
+- Instagram Graph API (Auto-Upload): NOT CONNECTED YET (अभी जुड़ा नहीं है — कोई Reel Instagram पर अपलोड नहीं हुई है)
+- Current Video Queue Orders: ${queueSummary}
+- Current Live Channel Stats: ${statsSummary}
+STRICT ANTI-FAKE RULE: Kabhi bhi jhooth mat bolna ki "Reel upload ho gayi", "Views aa gaye", ya "Maine video daal diya". Sirf upar diye gaye ASLI status par hi baat karo. Agar koi cheez connected nahi hai to saaf bolo ki abhi connect hona baaki hai.
+===================================================================================
+`;
+    }
+
     async function callGemini(prompt) {
       const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
       let lastErr = "";
@@ -619,8 +648,10 @@
       cancelSpeechFlag = false;
       const picks = pickRandomAgents(3);
       const directory = agents.map(a => `${a.name} (${a.role})`).join(", ");
+      const liveCtx = await getLiveSystemContext();
       const prompt = `
 Tum Social-OS ki 15-agent team ho: ${directory}
+${liveCtx}
 Abhi aapas me sirf ye log bolenge: ${picks.map(p => p.name).join(", ")}
 Boss (Ankit) ko beech me mat laao. Aapas me ek-dusre ka naam lekar natural insaan ki tarah hansi, mazak, gussa, tareef ya YouTube/Instagram growth par chhoti baat karo.
 emotion sirf inme se ek rakho: "सीरियस", "खुश", "उत्साहित", "गुस्सा", "हँसी", "मज़ाकिया", "प्यार/तारीफ़", "नाराज़गी"
@@ -698,8 +729,10 @@ Reply strictly as JSON array: [{"name":"agent name","emotion":"हँसी","li
 
       const picks = forcedPicks || findMentionedAgents(text);
       const directory = agents.map(a => `${a.name} (${a.role}): ${a.duty}`).join("\n");
+      const liveCtx = await getLiveSystemContext();
       const prompt = `
 Tum Social-OS AI Virtual Office ki 15-agent team ho.
+${liveCtx}
 Rules: ${brainRules}
 Directory:\n${directory}
 Recent:\n${chatMemory.slice(-14).join("\n")}
