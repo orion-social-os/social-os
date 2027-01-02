@@ -9,6 +9,7 @@ import edge_tts
 
 SUPABASE_URL = "https://tcolfrcsmdhonnztkqow.supabase.co"
 SUPABASE_KEY = "sb_publishable_A4mOfsXEZ3vLUVjXkQH13w_9QWXb_70"
+PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "59533595-c757767d226f97ace56440beb").strip()
 
 def sb_request(path, method="GET", data=None):
     url = f"{SUPABASE_URL}/rest/v1/{path}"
@@ -47,116 +48,85 @@ def get_audio_duration(audio_path):
     out = subprocess.check_output(cmd).decode().strip()
     return float(out)
 
-def download_scene_images(prompts, total_scenes=5):
-    os.makedirs("scenes", exist_ok=True)
-    image_paths = []
-    # Fallback dark space/cinematic images from Unsplash/Pexels public URLs (No watermark)
-    fallback_urls = [
-        "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=1080&h=1920&fit=crop",
-        "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1080&h=1920&fit=crop",
-        "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1080&h=1920&fit=crop",
-        "https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?w=1080&h=1920&fit=crop",
-        "https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=1080&h=1920&fit=crop"
-    ]
+def fetch_pixabay_videos(queries, needed_clips=5):
+    os.makedirs("clips", exist_ok=True)
+    downloaded = []
+    seen_ids = set()
 
-    for i in range(total_scenes):
-        p = prompts[i] if i < len(prompts) else "mysterious glowing deep space galaxy dark cinematic vertical 9:16"
-        safe_p = urllib.parse.quote(f"{p}, vertical 9:16, ultra detailed, cinematic lighting, 8k, no text, no watermark")
-        url = f"https://image.pollinations.ai/prompt/{safe_p}?width=1080&height=1920&nologo=true&seed={200+i}"
-        out_path = f"scenes/scene_{i}.jpg"
-
-        downloaded = False
-        for try_url in [url, fallback_urls[i % len(fallback_urls)]]:
-            try:
-                print(f"Downloading visual {i+1} from {try_url[:45]}...")
-                req = urllib.request.Request(try_url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req, timeout=30) as resp:
+    for q in queries:
+        if len(downloaded) >= needed_clips:
+            break
+        clean_q = urllib.parse.quote(q[:90])
+        api_url = f"https://pixabay.com/api/videos/?key={PIXABAY_API_KEY}&q={clean_q}&per_page=8&safesearch=true"
+        try:
+            print(f"Searching Pixabay live videos for: {q}")
+            req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            for hit in data.get("hits", []):
+                vid_id = hit.get("id")
+                if vid_id in seen_ids:
+                    continue
+                vids = hit.get("videos", {})
+                # Prefer medium/large mp4 for crisp 1080x1920 vertical crop
+                chosen = vids.get("large") or vids.get("medium") or vids.get("small")
+                if not chosen or not chosen.get("url"):
+                    continue
+                out_path = f"clips/raw_{len(downloaded)}.mp4"
+                print(f"Downloading live clip #{len(downloaded)+1} (id={vid_id})...")
+                vreq = urllib.request.Request(chosen["url"], headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(vreq, timeout=45) as vresp:
                     with open(out_path, "wb") as f:
-                        f.write(resp.read())
-                if os.path.getsize(out_path) > 15000:
-                    downloaded = True
+                        f.write(vresp.read())
+                if os.path.getsize(out_path) > 50000:
+                    downloaded.append(out_path)
+                    seen_ids.add(vid_id)
+                if len(downloaded) >= needed_clips:
                     break
-            except Exception as e:
-                print(f"Download retry warning for scene {i+1}: {e}")
+        except Exception as e:
+            print(f"Pixabay search error for '{q}': {e}")
 
-        if not downloaded:
-            # Final safety fallback (deep dark starfield effect instead of flat blue)
-            subprocess.run([
-                "ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x050510:s=1080x1920:d=1",
-                "-vf", "noise=alls=20:allf=t+u", "-frames:v", "1", out_path
-            ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-        image_paths.append(out_path)
-    return image_paths
+    return downloaded
 
 def create_pro_bgm(duration, out_bgm="bgm.mp3"):
-    # Generate a subtle deep suspense drone BGM using FFmpeg so no copyright issues
     print("Generating copyright-free suspense background music...")
     subprocess.run([
         "ffmpeg", "-y",
         "-f", "lavfi", "-i", f"sine=frequency=65:duration={duration}",
         "-f", "lavfi", "-i", f"sine=frequency=98:duration={duration}",
-        "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first,lowpass=f=220,volume=0.14,afade=t=in:st=0:d=2,afade=t=out:st=" + str(max(0, duration-2)) + ":d=2",
+        "-filter_complex", f"[0:a][1:a]amix=inputs=2:duration=first,lowpass=f=220,volume=0.14,afade=t=in:st=0:d=2,afade=t=out:st={max(0, duration-2)}:d=2",
         out_bgm
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-def create_srt(script_text, duration, srt_path="captions.srt"):
-    words = script_text.split()
-    chunk_size = 4
-    chunks = [" ".join(words[i:i+chunk_size]) for i in range(0, len(words), chunk_size)]
-    if not chunks:
-        chunks = [script_text]
-
-    per_chunk = duration / len(chunks)
-
-    def fmt(sec):
-        hrs = int(sec // 3600)
-        mins = int((sec % 3600) // 60)
-        s = int(sec % 60)
-        ms = int((sec - int(sec)) * 1000)
-        return f"{hrs:02d}:{mins:02d}:{s:02d},{ms:03d}"
-
-    with open(srt_path, "w", encoding="utf-8") as f:
-        for idx, ch in enumerate(chunks):
-            start = idx * per_chunk
-            end = (idx + 1) * per_chunk
-            f.write(f"{idx+1}\n{fmt(start)} --> {fmt(end)}\n{ch}\n\n")
-
-def render_video(images, audio_path, bgm_path, srt_path, total_duration, out_mp4="output_reel.mp4"):
-    n = len(images)
-    scene_dur = total_duration / n
+def render_live_video(raw_clips, audio_path, bgm_path, total_duration, out_mp4="output_reel.mp4"):
+    n = len(raw_clips)
+    clip_dur = total_duration / n
     fps = 30
-    frames_per_scene = int(scene_dur * fps) + 1
+    processed = []
 
-    clip_paths = []
-    for i, img in enumerate(images):
-        clip = f"scenes/clip_{i}.mp4"
-        zoom_expr = f"min(zoom+0.0015,1.18)" if i % 2 == 0 else f"if(lte(zoom,1.0),1.18,max(1.001,zoom-0.0015))"
-        vf = (
-            f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
-            f"zoompan=z='{zoom_expr}':d={frames_per_scene}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps}"
-        )
-        print(f"Rendering animated scene {i+1}/{n}...")
+    for i, clip in enumerate(raw_clips):
+        p_out = f"clips/proc_{i}.mp4"
+        print(f"Trimming & cropping live clip {i+1}/{n} to 1080x1920 vertical...")
+        vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,eq=contrast=1.08:saturation=1.15"
         subprocess.run([
-            "ffmpeg", "-y", "-loop", "1", "-i", img,
-            "-t", f"{scene_dur:.2f}",
+            "ffmpeg", "-y", "-stream_loop", "-1", "-i", clip,
+            "-t", f"{clip_dur:.2f}",
             "-vf", vf,
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(fps),
-            clip
+            "-an", "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-r", str(fps),
+            p_out
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        clip_paths.append(clip)
+        processed.append(p_out)
 
-    with open("scenes/concat.txt", "w") as f:
-        for c in clip_paths:
-            f.write(f"file '{os.path.basename(c)}'\n")
+    with open("clips/concat.txt", "w") as f:
+        for p in processed:
+            f.write(f"file '{os.path.basename(p)}'\n")
 
-    raw_video = "scenes/raw_video.mp4"
+    merged = "clips/merged_live.mp4"
     subprocess.run([
-        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "scenes/concat.txt",
-        "-c", "copy", raw_video
+        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "clips/concat.txt",
+        "-c", "copy", merged
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    # Mix voice + suspense BGM
     mixed_audio = "mixed_audio.mp3"
     subprocess.run([
         "ffmpeg", "-y", "-i", audio_path, "-i", bgm_path,
@@ -164,24 +134,20 @@ def render_video(images, audio_path, bgm_path, srt_path, total_duration, out_mp4
         mixed_audio
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    # Pro Viral Subtitles (Bold White with dark box background & thick outline)
-    sub_style = (
-        "FontName=Noto Sans Devanagari,FontSize=22,Bold=1,"
-        "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BackColour=&H90000000,"
-        "BorderStyle=3,Outline=2,Shadow=0,Alignment=2,MarginV=160"
-    )
-    print("Rendering final Full-HD Reel with Mixed Audio & Pro Boxed Subtitles...")
+    # Clean Instagram-style top badge only (no clutter subtitles)
+    top_badge = "drawbox=x=40:y=60:w=280:h=58:color=red@0.88:t=fill,drawtext=text='PART 1 | LIVE':fontcolor=white:fontsize=30:x=68:y=75"
+    print("Rendering final LIVE B-Roll Reel (No Watermark)...")
     subprocess.run([
-        "ffmpeg", "-y", "-i", raw_video, "-i", mixed_audio,
-        "-vf", f"subtitles={srt_path}:force_style='{sub_style}'",
+        "ffmpeg", "-y", "-i", merged, "-i", mixed_audio,
+        "-vf", top_badge,
         "-c:v", "libx264", "-preset", "fast", "-crf", "22",
         "-c:a", "aac", "-b:a", "192k", "-shortest",
         out_mp4
     ], check=True)
-    print(f"SUCCESS! Final V2 video saved to {out_mp4}")
+    print(f"SUCCESS! Final LIVE video saved to {out_mp4}")
 
 def main():
-    print("Pro Video Renderer V2 started at", datetime.now().isoformat())
+    print("Live Video Renderer V3 (Pixabay B-Roll) started at", datetime.now().isoformat())
     orders = sb_request("video_queue?status=in.(ready_for_render,rendered)&order=id.desc&limit=1")
     if not orders:
         print("No orders found in Supabase.")
@@ -194,36 +160,25 @@ def main():
     script = order.get("script") or topic
     full_text = f"{hook} {script}".strip()
 
-    visual_prompts = [
-        f"{topic} mysterious glowing deep space scene 1",
-        f"{topic} dramatic dark black hole stars scene 2",
-        f"{topic} cosmic nebula astronaut space scene 3",
-        f"{topic} futuristic galaxy universe scene 4",
-        f"{topic} epic cinematic outer space finale scene 5"
-    ]
-    if os.path.exists("latest_video_brief.json"):
-        try:
-            with open("latest_video_brief.json", "r", encoding="utf-8") as f:
-                brief = json.load(f)
-                if brief.get("visual_prompts"):
-                    visual_prompts = brief["visual_prompts"]
-        except Exception:
-            pass
+    # Smart video search keywords (English works best on Pixabay)
+    search_queries = ["deep space galaxy", "black hole stars", "dark universe nebula", "astronaut space", "cosmic night sky"]
 
-    log_office("समीर (वीडियो एडिटर)", "वीडियो एडिटर", f"ऑर्डर #{oid} का नया V2 प्रोफ़ेशनल रेंडर शुरू (5 सीन + BGM + बॉक्स सबटाइटल)!")
+    log_office("समीर (वीडियो एडिटर)", "वीडियो एडिटर", f"ऑर्डर #{oid} के लिए असली लाइव वीडियो क्लिप्स (Pixabay) डाउनलोड और एडिट हो रहे हैं!")
     asyncio.run(generate_voice(full_text, "voice.mp3"))
     dur = get_audio_duration("voice.mp3")
     create_pro_bgm(dur, "bgm.mp3")
 
-    images = download_scene_images(visual_prompts, total_scenes=5)
-    create_srt(full_text, dur, "captions.srt")
-    render_video(images, "voice.mp3", "bgm.mp3", "captions.srt", dur, "output_reel.mp4")
+    raw_clips = fetch_pixabay_videos(search_queries, needed_clips=5)
+    if not raw_clips:
+        raise RuntimeError("Could not download any live video clips from Pixabay.")
+
+    render_live_video(raw_clips, "voice.mp3", "bgm.mp3", dur, "output_reel.mp4")
 
     sb_request(f"video_queue?id=eq.{oid}", method="PATCH", data={
         "status": "rendered",
-        "video_url": f"GitHub Artifact V2 (Order #{oid} - output_reel.mp4)"
+        "video_url": f"GitHub Artifact V3 LIVE (Order #{oid} - output_reel.mp4)"
     })
-    log_office("समीर (वीडियो एडिटर)", "वीडियो एडिटर", f"बॉस! ऑर्डर #{oid} का V2 HD वीडियो (BGM और 5 सीन के साथ) तैयार है!")
+    log_office("समीर (वीडियो एडिटर)", "वीडियो एडिटर", f"बॉस! ऑर्डर #{oid} का असली लाइव वीडियो (5 चलने वाले क्लिप्स + BGM + साफ़ लुक) तैयार है!")
 
 if __name__ == "__main__":
     main()
