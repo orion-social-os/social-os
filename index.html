@@ -512,13 +512,12 @@
           setTimeout(() => { card && card.classList.remove("speaking"); setAgentVisual(agent, emo, "तैयार"); resolve(); }, 1600);
           return;
         }
-        try { window.speechSynthesis.cancel(); } catch (e) {}
         const u = new SpeechSynthesisUtterance(text);
         u.lang = "hi-IN";
         const v = pickVoice(agent.gender);
         if (v) u.voice = v;
         u.pitch = agent.pitch;
-        u.rate = agent.rate;
+        u.rate = Math.min(1.22, (agent.rate || 1.0) + 0.12);
         u.onend = () => { card && card.classList.remove("speaking"); setAgentVisual(agent, emo, "तैयार"); resolve(); };
         u.onerror = () => { card && card.classList.remove("speaking"); setAgentVisual(agent, emo, "तैयार"); resolve(); };
         window.speechSynthesis.speak(u);
@@ -665,7 +664,7 @@ Directory:\n${directory}
 Recent:\n${chatMemory.slice(-14).join("\n")}
 Boss (Ankit): "${text}"
 Sirf ye agents jawab denge: ${picks.map(p => p.name).join(", ")}.
-Reply strictly as JSON array: [{"name":"agent name","emotion":"सीरियस","line":"jawab"}]
+IMPORTANT: Har line sirf 1 chhote aur punchy sentence (max 12-15 shabd) me rakho taaki awaaz turant aur fast aaye. Reply strictly as JSON array: [{"name":"agent name","emotion":"सीरियस","line":"jawab"}]
 `;
       try {
         const textOut = await callGemini(prompt);
