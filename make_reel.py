@@ -1,4 +1,5 @@
 import os
+import time
 import json
 import asyncio
 import urllib.request
@@ -58,33 +59,41 @@ def fetch_pixabay_videos(queries, needed_clips=5):
             break
         clean_q = urllib.parse.quote(q[:90])
         api_url = f"https://pixabay.com/api/videos/?key={PIXABAY_API_KEY}&q={clean_q}&per_page=8&safesearch=true"
-        try:
-            print(f"Searching Pixabay live videos for: {q}")
-            req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            for hit in data.get("hits", []):
-                vid_id = hit.get("id")
-                if vid_id in seen_ids:
-                    continue
-                vids = hit.get("videos", {})
-                # Prefer medium/large mp4 for crisp 1080x1920 vertical crop
-                chosen = vids.get("large") or vids.get("medium") or vids.get("small")
-                if not chosen or not chosen.get("url"):
-                    continue
-                out_path = f"clips/raw_{len(downloaded)}.mp4"
-                print(f"Downloading live clip #{len(downloaded)+1} (id={vid_id})...")
-                vreq = urllib.request.Request(chosen["url"], headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(vreq, timeout=45) as vresp:
-                    with open(out_path, "wb") as f:
-                        f.write(vresp.read())
-                if os.path.getsize(out_path) > 50000:
-                    downloaded.append(out_path)
-                    seen_ids.add(vid_id)
-                if len(downloaded) >= needed_clips:
-                    break
-        except Exception as e:
-            print(f"Pixabay search error for '{q}': {e}")
+        for attempt in range(2):
+            try:
+                print(f"Searching Pixabay live videos for: {q} (attempt {attempt + 1})")
+                req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+                with urllib.request.urlopen(req, timeout=25) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                for hit in data.get("hits", []):
+                    vid_id = hit.get("id")
+                    if vid_id in seen_ids:
+                        continue
+                    vids = hit.get("videos", {})
+                    chosen = vids.get("medium") or vids.get("large") or vids.get("small")
+                    if not chosen or not chosen.get("url"):
+                        continue
+                    out_path = f"clips/raw_{len(downloaded)}.mp4"
+                    print(f"Downloading live clip #{len(downloaded)+1} (id={vid_id})...")
+                    time.sleep(1.5)
+                    vreq = urllib.request.Request(chosen["url"], headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+                    with urllib.request.urlopen(vreq, timeout=45) as vresp:
+                        with open(out_path, "wb") as f:
+                            f.write(vresp.read())
+                    if os.path.getsize(out_path) > 50000:
+                        downloaded.append(out_path)
+                        seen_ids.add(vid_id)
+                    if len(downloaded) >= needed_clips:
+                        break
+                break
+            except Exception as e:
+                print(f"Pixabay search error for '{q}': {e}")
+                if "429" in str(e):
+                    print("Rate limited (429) — waiting 6 seconds before retry...")
+                    time.sleep(6)
+                else:
+                    time.sleep(2)
+        time.sleep(1.5)
 
     return downloaded
 
