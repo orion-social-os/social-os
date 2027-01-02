@@ -29,12 +29,13 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python social_os_engine.py
 
-      - name: Step 2 - Render Live B-Roll Video (make_reel.py)
+      - name: Step 2 - Render V5 PRO Reel (ElevenLabs + ASS Subs + SFX + CTA)
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: python make_reel.py
 
-      - name: Step 3 - Generate Pro Thumbnail (make_thumbnail.py)
+      - name: Step 3 - Generate Pro AI Thumbnail (make_thumbnail.py)
         run: python make_thumbnail.py
 
       - name: Step 4 - Auto Upload to YouTube (Skips safely if secrets missing)
