@@ -313,21 +313,21 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     const agents = [
-      { id: 1, name: "आर्यन", en: "aryan", role: "CEO / मैनेजर", gender: "M", color: "#2563eb", pitch: 0.85, rate: 0.98, duty: "पूरी 15-एजेंट टीम को मैनेज करना" },
-      { id: 2, name: "विक्रम", en: "vikram", role: "ट्रेंड रिसर्चर", gender: "M", color: "#dc2626", pitch: 0.95, rate: 1.06, duty: "वायरल टॉपिक्स ढूँढना" },
-      { id: 3, name: "नेहा", en: "neha", role: "स्क्रिप्ट राइटर", gender: "F", color: "#db2777", pitch: 1.18, rate: 1.02, duty: "पूरी हिंदी स्क्रिप्ट लिखना" },
-      { id: 4, name: "कबीर", en: "kabir", role: "हुक स्पेशलिस्ट", gender: "M", color: "#d97706", pitch: 1.05, rate: 1.10, duty: "पहले 3 सेकंड का हुक बनाना" },
-      { id: 5, name: "रोहन", en: "rohan", role: "विज़ुअल डायरेक्टर", gender: "M", color: "#7c3aed", pitch: 0.88, rate: 0.96, duty: "वीडियो सीन और क्लिप्स तय करना" },
-      { id: 6, name: "प्रिया", en: "priya", role: "थंबनेल डिज़ाइनर", gender: "F", color: "#e11d48", pitch: 1.24, rate: 1.0, duty: "थंबनेल टेक्स्ट और स्टाइल बनाना" },
-      { id: 7, name: "समीर", en: "sameer", role: "वीडियो एडिटर", gender: "M", color: "#059669", pitch: 0.80, rate: 0.94, duty: "कट्स, एडिटिंग और वीडियो रेंडर करना" },
-      { id: 8, name: "अंजलि", en: "anjali", role: "वॉइस और BGM", gender: "F", color: "#0891b2", pitch: 1.28, rate: 1.04, duty: "वॉइसओवर और म्यूज़िक चुनना" },
-      { id: 9, name: "राहुल", en: "rahul", role: "सबटाइटल/कैप्शन", gender: "M", color: "#4f46e5", pitch: 1.0, rate: 1.08, duty: "कैप्शन और टेक्स्ट ओवरले संभालना" },
-      { id: 10, name: "करण", en: "karan", role: "SEO और टाइटल", gender: "M", color: "#ca8a04", pitch: 0.92, rate: 1.02, duty: "वायरल टाइटल और हैशटैग लिखना" },
-      { id: 11, name: "दीया", en: "diya", role: "QA / चेकर", gender: "F", color: "#be123c", pitch: 1.14, rate: 1.0, duty: "क्वालिटी चेक और एरर पकड़ना" },
-      { id: 12, name: "अमन", en: "aman", role: "पब्लिशर", gender: "M", color: "#0d9488", pitch: 0.90, rate: 0.98, duty: "वीडियो शेड्यूल और अपलोड करना" },
-      { id: 13, name: "आदित्य", en: "aditya", role: "Instagram हेड", gender: "M", color: "#c026d3", pitch: 0.94, rate: 1.03, duty: "Instagram Reels के व्यूज़, रीच और ग्रोथ संभालना" },
-      { id: 14, name: "तन्वी", en: "tanvi", role: "YouTube हेड", gender: "F", color: "#e11d48", pitch: 1.20, rate: 1.02, duty: "YouTube Shorts व्यूज़, वॉचटाइम और एनालिटिक्स संभालना" },
-      { id: 15, name: "ऋषि", en: "rishi", role: "ऑटो-पायलट मैनेजर", gender: "M", color: "#0284c7", pitch: 0.87, rate: 1.0, duty: "अपने आप अगले वीडियो पार्ट्स तय करना और ऑर्डर चलाना" }
+      { id: 1, name: "आर्यन", en: "aryan", role: "CEO / मैनेजर", gender: "M", color: "#2563eb", pitch: 0.92, rate: 1.00, duty: "पूरी 15-एजेंट टीम को मैनेज करना" },
+      { id: 2, name: "विक्रम", en: "vikram", role: "ट्रेंड रिसर्चर", gender: "M", color: "#dc2626", pitch: 0.98, rate: 1.05, duty: "वायरल टॉपिक्स ढूँढना" },
+      { id: 3, name: "नेहा", en: "neha", role: "स्क्रिप्ट राइटर", gender: "F", color: "#db2777", pitch: 1.06, rate: 1.02, duty: "पूरी हिंदी स्क्रिप्ट लिखना" },
+      { id: 4, name: "कबीर", en: "kabir", role: "हुक स्पेशलिस्ट", gender: "M", color: "#d97706", pitch: 1.02, rate: 1.08, duty: "पहले 3 सेकंड का हुक बनाना" },
+      { id: 5, name: "रोहन", en: "rohan", role: "विज़ुअल डायरेक्टर", gender: "M", color: "#7c3aed", pitch: 0.95, rate: 0.98, duty: "वीडियो सीन और क्लिप्स तय करना" },
+      { id: 6, name: "प्रिया", en: "priya", role: "थंबनेल डिज़ाइनर", gender: "F", color: "#e11d48", pitch: 1.10, rate: 1.00, duty: "थंबनेल टेक्स्ट और स्टाइल बनाना" },
+      { id: 7, name: "समीर", en: "sameer", role: "वीडियो एडिटर", gender: "M", color: "#059669", pitch: 0.90, rate: 0.97, duty: "कट्स, एडिटिंग और वीडियो रेंडर करना" },
+      { id: 8, name: "अंजलि", en: "anjali", role: "वॉइस और BGM", gender: "F", color: "#0891b2", pitch: 1.12, rate: 1.03, duty: "वॉइसओवर और म्यूज़िक चुनना" },
+      { id: 9, name: "राहुल", en: "rahul", role: "सबटाइटल/कैप्शन", gender: "M", color: "#4f46e5", pitch: 1.00, rate: 1.04, duty: "कैप्शन और टेक्स्ट ओवरले संभालना" },
+      { id: 10, name: "करण", en: "karan", role: "SEO और टाइटल", gender: "M", color: "#ca8a04", pitch: 0.94, rate: 1.01, duty: "वायरल टाइटल और हैशटैग लिखना" },
+      { id: 11, name: "दीया", en: "diya", role: "QA / चेकर", gender: "F", color: "#be123c", pitch: 1.04, rate: 0.99, duty: "क्वालिटी चेक और एरर पकड़ना" },
+      { id: 12, name: "अमन", en: "aman", role: "पब्लिशर", gender: "M", color: "#0d9488", pitch: 0.96, rate: 1.00, duty: "वीडियो शेड्यूल और अपलोड करना" },
+      { id: 13, name: "आदित्य", en: "aditya", role: "Instagram हेड", gender: "M", color: "#c026d3", pitch: 0.97, rate: 1.02, duty: "Instagram Reels के व्यूज़, रीच और ग्रोथ संभालना" },
+      { id: 14, name: "तन्वी", en: "tanvi", role: "YouTube हेड", gender: "F", color: "#e11d48", pitch: 1.08, rate: 1.01, duty: "YouTube Shorts व्यूज़, वॉचटाइम और एनालिटिक्स संभालना" },
+      { id: 15, name: "ऋषि", en: "rishi", role: "ऑटो-पायलट मैनेजर", gender: "M", color: "#0284c7", pitch: 0.93, rate: 0.99, duty: "अपने आप अगले वीडियो पार्ट्स तय करना और ऑर्डर चलाना" }
     ];
 
     let apiKey = localStorage.getItem("social_os_gemini_key") || "";
@@ -478,13 +478,26 @@
       window.speechSynthesis.onvoiceschanged = refreshVoices;
     }
 
+    let lockedMaleVoice = null;
+    let lockedFemaleVoice = null;
     function pickVoice(gender) {
       if (!cachedVoices.length) refreshVoices();
       if (!cachedVoices.length) return null;
-      const fWords = ["female", "woman", "swara", "lekha", "kalpana", "aditi", "neerja", "heera"];
+      const fWords = ["female", "woman", "swara", "lekha", "kalpana", "aditi", "neerja", "heera", "google हिन्दी"];
       const mWords = ["male", "man", "madhur", "hemant", "ravi", "prabhat"];
-      if (gender === "F") return cachedVoices.find(v => fWords.some(w => v.name.toLowerCase().includes(w))) || cachedVoices[0];
-      return cachedVoices.find(v => mWords.some(w => v.name.toLowerCase().includes(w))) || cachedVoices[cachedVoices.length - 1] || cachedVoices[0];
+      if (gender === "F") {
+        if (!lockedFemaleVoice) {
+          lockedFemaleVoice = cachedVoices.find(v => fWords.some(w => v.name.toLowerCase().includes(w))) || cachedVoices[0];
+        }
+        return lockedFemaleVoice;
+      } else {
+        if (!lockedMaleVoice) {
+          lockedMaleVoice = cachedVoices.find(v => mWords.some(w => v.name.toLowerCase().includes(w))) ||
+                            cachedVoices.find(v => v !== lockedFemaleVoice) ||
+                            cachedVoices[cachedVoices.length - 1] || cachedVoices[0];
+        }
+        return lockedMaleVoice;
+      }
     }
 
     function testVoices() {
@@ -519,7 +532,7 @@
         const v = pickVoice(agent.gender);
         if (v) u.voice = v;
         u.pitch = agent.pitch;
-        u.rate = Math.min(1.22, (agent.rate || 1.0) + 0.12);
+        u.rate = agent.rate || 1.0;
         let finished = false;
         const done = () => {
           if (finished) return;
@@ -699,10 +712,18 @@ STRICT FORMAT RULE: Har selected agent ka SIRF 1 HI object/message banao — ek 
         let clean = textOut.replace(/```json|```/g, "").trim();
         const s = clean.indexOf("["), e = clean.lastIndexOf("]");
         if (s !== -1 && e !== -1) clean = clean.slice(s, e + 1);
-        const replies = JSON.parse(clean);
+        let rawAuto = JSON.parse(clean);
+        if (!Array.isArray(rawAuto)) rawAuto = [rawAuto];
+        const replies = [];
+        for (const r of rawAuto) {
+          const ag = agents.find(a => (r.name || '').includes(a.name) || (r.name || '').toLowerCase().includes(a.en)) || picks[0];
+          const existing = replies.find(x => x.agent.id === ag.id);
+          if (existing) existing.line = (existing.line + " " + (r.line || "")).trim();
+          else replies.push({ agent: ag, emotion: r.emotion || "हँसी", line: (r.line || "").trim() });
+        }
         for (const r of replies) {
           if (cancelSpeechFlag) break;
-          const ag = agents.find(a => (r.name || '').includes(a.name) || (r.name || '').toLowerCase().includes(a.en)) || picks[0];
+          const ag = r.agent;
           addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, r.emotion || "सीरियस");
           await speakAsync(ag, r.line, r.emotion || "सीरियस");
         }
