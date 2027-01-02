@@ -618,8 +618,20 @@ Reply strictly as JSON array: [{"name":"agent name","emotion":"हँसी","li
         let clean = textOut.replace(/```json|```/g, "").trim();
         const s = clean.indexOf("["), e = clean.lastIndexOf("]");
         if (s !== -1 && e !== -1) clean = clean.slice(s, e + 1);
-        const replies = JSON.parse(clean);
+        let replies = JSON.parse(clean);
+        if (!Array.isArray(replies)) replies = [replies];
+        // Merge duplicate consecutive replies from the same agent into ONE smooth message
+        const mergedReplies = [];
         for (const r of replies) {
+          const ag = agents.find(a => (r.name || '').includes(a.name) || (r.name || '').toLowerCase().includes(a.en)) || picks[0];
+          const prev = mergedReplies[mergedReplies.length - 1];
+          if (prev && prev.agent.id === ag.id) {
+            prev.line = (prev.line + " " + (r.line || "")).trim();
+          } else {
+            mergedReplies.push({ agent: ag, name: ag.name, emotion: r.emotion || "सीरियस", line: (r.line || "").trim() });
+          }
+        }
+        for (const r of mergedReplies) {
           if (cancelSpeechFlag) break;
           const ag = agents.find(a => (r.name || '').includes(a.name) || (r.name || '').toLowerCase().includes(a.en)) || picks[0];
           addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, r.emotion || "हँसी");
@@ -680,7 +692,7 @@ Directory:\n${directory}
 Recent:\n${chatMemory.slice(-14).join("\n")}
 Boss (Ankit): "${text}"
 STRICT RULE: SIRF aur SIRF ye agent jawab denge: ${picks.map(p => p.name).join(", ")}. Kisi aur agent (jaise Aryan/CEO) ko beech me BILKUL mat laana.
-IMPORTANT: Har line sirf 1 chhote aur punchy sentence (max 12-15 shabd) me rakho taaki awaaz turant aur fast aaye. Reply strictly as JSON array: [{"name":"agent name","emotion":"सीरियस","line":"jawab"}]
+STRICT FORMAT RULE: Har selected agent ka SIRF 1 HI object/message banao — ek hi agent ko 2 ya 3 alag-alag messages me MAT todo! Uska poora jawab ek hi "line" me likho (max 18-22 shabd). Reply strictly as JSON array: [{"name":"agent name","emotion":"सीरियस","line":"poora jawab ek hi baar me"}]
 `;
       try {
         const textOut = await callGemini(prompt);
