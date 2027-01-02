@@ -53,7 +53,7 @@ def generate_voice_elevenlabs(text, out_path="voice.mp3"):
     print("SUCCESS: Emotional ElevenLabs voiceover generated!")
 
 async def generate_voice_edge(text, out_path="voice.mp3"):
-    communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural", rate="+6%", pitch="-5Hz")
+    communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural", rate="+4%", pitch="-3Hz")
     await communicate.save(out_path)
 
 def create_voiceover(text, out_path="voice.mp3"):
@@ -179,7 +179,7 @@ def render_pro_reel(raw_clips, voice_path, bgm_sfx_path, ass_path, total_duratio
     mixed = "mixed_audio.mp3"
     subprocess.run([
         "ffmpeg", "-y", "-i", voice_path, "-i", bgm_sfx_path,
-        "-filter_complex", "[0:a]volume=1.45[v];[1:a]volume=0.45[b];[v][b]amix=inputs=2:duration=first",
+        "-filter_complex", "[0:a]volume=1.5,acompressor=threshold=-18dB:ratio=3:attack=10:release=120[v];[1:a]volume=0.38[b];[v][b]amix=inputs=2:duration=first",
         mixed
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 

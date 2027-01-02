@@ -1,13 +1,11 @@
 import os
 import json
-import time
 import urllib.request
-import urllib.error
 from datetime import datetime
 
+GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
 SUPABASE_URL = "https://tcolfrcsmdhonnztkqow.supabase.co"
 SUPABASE_KEY = "sb_publishable_A4mOfsXEZ3vLUVjXkQH13w_9QWXb_70"
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 
 def sb_request(path, method="GET", data=None):
     url = f"{SUPABASE_URL}/rest/v1/{path}"
@@ -23,112 +21,85 @@ def sb_request(path, method="GET", data=None):
         raw = resp.read().decode("utf-8")
         return json.loads(raw) if raw else None
 
-def call_gemini(prompt):
-    if not GEMINI_API_KEY:
-        raise RuntimeError("GEMINI_API_KEY environment variable is missing.")
-
-    models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"]
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json"}
-    }
-    data_bytes = json.dumps(payload).encode("utf-8")
-    last_err = ""
-
-    for model in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
-        for attempt in range(2):
-            try:
-                print(f"Trying {model} (attempt {attempt + 1})...")
-                req = urllib.request.Request(
-                    url,
-                    data=data_bytes,
-                    headers={"Content-Type": "application/json"},
-                    method="POST"
-                )
-                with urllib.request.urlopen(req, timeout=45) as resp:
-                    out = json.loads(resp.read().decode("utf-8"))
-                    text = out["candidates"][0]["content"]["parts"][0]["text"]
-                    return json.loads(text)
-            except urllib.error.HTTPError as e:
-                last_err = f"{model} HTTP {e.code}: {e.reason}"
-                print("Warning:", last_err)
-                time.sleep(3)
-            except Exception as e:
-                last_err = f"{model}: {str(e)}"
-                print("Warning:", last_err)
-                time.sleep(2)
-
-    raise RuntimeError(f"All models failed. Last error: {last_err}")
-
 def log_office(sender, role, message):
     try:
-        sb_request("office_messages", method="POST", data={
-            "sender": sender,
-            "role": role,
-            "message": message
-        })
-    except Exception as e:
-        print(f"Log warning ({sender}): {e}")
+        sb_request("office_messages", method="POST", data={"sender": sender, "role": role, "message": message})
+    except Exception:
+        pass
 
-def run_pipeline():
-    print("Social-OS 12-Agent Engine started at", datetime.now().isoformat())
-    pending = sb_request("video_queue?status=in.(pending,failed)&order=id.asc&limit=1")
-    if not pending:
-        print("No pending/failed video orders in queue.")
+def call_gemini(prompt):
+    if not GEMINI_API_KEY:
+        raise RuntimeError("GEMINI_API_KEY missing!")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={GEMINI_API_KEY}"
+    payload = json.dumps({
+        "contents": [{"parts": [{"text": prompt}]}]
+    }).encode("utf-8")
+    req = urllib.request.Request(url, data=payload, method="POST", headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+
+def main():
+    print("True 4-Stage Multi-Agent Engine started at", datetime.now().isoformat())
+    orders = sb_request("video_queue?status=eq.pending&order=id.asc&limit=1")
+    if not orders:
+        orders = sb_request("video_queue?order=id.desc&limit=1")
+    if not orders:
+        print("No orders in queue.")
         return
 
-    order = pending[0]
+    order = orders[0]
     oid = order["id"]
     topic = order["topic"]
-    print(f"Processing Order #{oid}: {topic}")
 
-    sb_request(f"video_queue?id=eq.{oid}", method="PATCH", data={"status": "processing"})
-    log_office("आर्यन (CEO / मैनेजर)", "CEO / मैनेजर", f"ऑर्डर #{oid} शुरू हो गया है: '{topic}'। पूरी 12-एजेंट टीम अपने-अपने हिस्से पर काम कर रही है।")
+    # STAGE 1: Vikram (Researcher)
+    log_office("विक्रम (रिसर्चर)", "रिसर्चर", f"ऑर्डर #{oid} ('{topic}') पर असली फ़ैक्ट्स निकाल रहा हूँ...")
+    facts = call_gemini(f"Topic: {topic}. Is topic par 3 sabse hairaan kar dene wale aur asli Hindi facts likho (bullet points me, short aur clear).")
+    print("Stage 1 (Vikram) Done.")
 
-    prompt = f"""
-Tum Social-OS ki 12-agent video production team ho.
-Order Topic: "{topic}"
+    # STAGE 2: Neha (Scriptwriter)
+    log_office("नेहा (स्क्रिप्ट राइटर)", "स्क्रिप्ट राइटर", "विक्रम के फ़ैक्ट्स मिल गए हैं, अब पूरी 140-160 शब्दों की धांसू स्क्रिप्ट लिख रही हूँ...")
+    script = call_gemini(
+        f"Topic: {topic}\nFacts:\n{facts}\n\n"
+        "In facts ke basis par ek viral YouTube Shorts / Reels ke liye POORI Hindi script likho (140-160 shabd). "
+        "Shuru me ek tez suspense HOOK ho. Beech me poori kahani detail me samjhao (koi baat adhoori na chhode). "
+        "Bilkul end me bolo: 'ऐसी ही और रहस्यमयी वीडियो देखने के लिए इस वीडियो को लाइक करें और चैनल को सब्सक्राइब जरूर करें!' "
+        "Sirf bolne wali Hindi script do, koi heading ya stage direction mat likho."
+    )
+    print("Stage 2 (Neha) Done.")
 
-Har agent ke liye niche diya gaya exact JSON banao (shuddh Hindi Devnagari me):
-{{
-  "hook": "Kabir ka pehle 3 second ka dumdaar hook",
-  "script": "Neha ki 55-60 second ki POORI, romanchak aur detail script (clean Hindi Devnagari) — jisme topic ko shuru se aakhir tak POORA detail me samjhaya gaya ho (koi baat adhoori na chhode, kam se kam 140-160 shabd), aur bilkul end me Like, Subscribe karne ko bole aur darshakon se ek sawal pooche",
-  "visual_prompts": ["Rohan ke 5 alag-alag detailed cinematic English image prompts"],
-  "thumbnail_text": "Priya ka clickable thumbnail text (3-5 words Hindi)",
-  "edit_plan": "Sameer ke cut/zoom instructions",
-  "voice_bgm": "Anjali ka voice tone aur BGM suggestion",
-  "subtitle_theme": "Rahul ka caption color/style",
-  "seo_title": "Karan ka viral YouTube Shorts title",
-  "hashtags": "#shorts #facts #hindi (5-7 hashtags)",
-  "qa_status": "Diya ka short check note (APPROVED)",
-  "publish_note": "Aman ka best upload time suggestion"
-}}
-"""
-    try:
-        result = call_gemini(prompt)
-        if isinstance(result, list) and len(result) > 0:
-            result = result[0]
-        sb_request(f"video_queue?id=eq.{oid}", method="PATCH", data={
-            "hook": result.get("hook", ""),
-            "script": result.get("script", ""),
-            "seo_title": result.get("seo_title", ""),
-            "hashtags": result.get("hashtags", ""),
-            "status": "ready_for_render"
-        })
+    # STAGE 3: Priya (Thumbnail Artist)
+    log_office("प्रिया (थंबनेल आर्टिस्ट)", "थंबनेल आर्टिस्ट", "नेहा की स्क्रिप्ट पढ़कर मूवी-पोस्टर थंबनेल प्रॉम्प्ट बना रही हूँ...")
+    visual_prompt = call_gemini(
+        f"Topic: {topic}\nScript: {script[:300]}\n\n"
+        "Is topic ke liye ek hyper-realistic 3D cinematic YouTube thumbnail ka ENGLISH image prompt likho (sirf 1 sentence, max 35 words). "
+        "Usme foreground me ek main hero/character aur background me dramatic glowing scene ho. No text, no letters."
+    )
+    thumb_text = call_gemini(
+        f"Topic: {topic}\nIske liye thumbnail par likhne ke liye sirf 3 se 5 shabdon ka sabse shocking Hindi text likho (sirf text do, koi quotes nahi)."
+    ).replace('"', '').strip()
+    print("Stage 3 (Priya) Done.")
 
-        with open("latest_video_brief.json", "w", encoding="utf-8") as f:
-            json.dump(result, f, ensure_ascii=False, indent=2)
+    # STAGE 4: Save brief for Renderer & Thumbnail Designer
+    brief = {
+        "order_id": oid,
+        "topic": topic,
+        "facts": facts,
+        "hook": script.split("।")[0].strip() if "।" in script else script[:80],
+        "script": script,
+        "thumbnail_text": thumb_text,
+        "visual_prompts": [visual_prompt]
+    }
+    with open("latest_video_brief.json", "w", encoding="utf-8") as f:
+        json.dump(brief, f, ensure_ascii=False, indent=2)
 
-        log_office("नेहा (स्क्रिप्ट राइटर)", "स्क्रिप्ट राइटर", f"ऑर्डर #{oid} की स्क्रिप्ट तैयार है।")
-        log_office("कबीर (हुक स्पेशलिस्ट)", "हुक स्पेशलिस्ट", f"हुक लॉक किया गया: {result.get('hook', '')}")
-        log_office("करण (SEO और टाइटल)", "SEO और टाइटल", f"टाइटल तैयार है: {result.get('seo_title', '')}")
-        log_office("दीया (QA / चेकर)", "QA / चेकर", f"क्वालिटी चेक पूरा — अब यह ऑर्डर रेंडर (वीडियो बनने) के लिए तैयार है।")
-        print(f"Order #{oid} completed -> ready_for_render")
-    except Exception as e:
-        sb_request(f"video_queue?id=eq.{oid}", method="PATCH", data={"status": "failed"})
-        log_office("आर्यन (CEO / मैनेजर)", "CEO / मैनेजर", f"ऑर्डर #{oid} में तकनीकी दिक्कत आई: {str(e)}")
-        raise
+    sb_request(f"video_queue?id=eq.{oid}", method="PATCH", data={
+        "status": "ready_for_render",
+        "hook": brief["hook"],
+        "script": script
+    })
+    log_office("करण (SEO मैनेजर)", "SEO मैनेजर", f"ऑर्डर #{oid} की 4-स्टेज चेन पूरी! अब रेंडरिंग टीम वीडियो बनाएगी।")
+    print(f"ALL 4 STAGES COMPLETED for Order #{oid}!")
 
 if __name__ == "__main__":
-    run_pipeline()
+    main()
