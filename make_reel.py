@@ -9,7 +9,7 @@ import edge_tts
 
 SUPABASE_URL = "https://tcolfrcsmdhonnztkqow.supabase.co"
 SUPABASE_KEY = "sb_publishable_A4mOfsXEZ3vLUVjXkQH13w_9QWXb_70"
-PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "59533595-c757767d226f97ace56440beb").strip()
+PIXABAY_API_KEY = (os.environ.get("PIXABAY_API_KEY") or "59533595-c757767d226f97ace56440beb").strip()
 
 def sb_request(path, method="GET", data=None):
     url = f"{SUPABASE_URL}/rest/v1/{path}"
