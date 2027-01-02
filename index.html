@@ -520,8 +520,19 @@
         if (v) u.voice = v;
         u.pitch = agent.pitch;
         u.rate = Math.min(1.22, (agent.rate || 1.0) + 0.12);
-        u.onend = () => { card && card.classList.remove("speaking"); setAgentVisual(agent, emo, "तैयार"); resolve(); };
-        u.onerror = () => { card && card.classList.remove("speaking"); setAgentVisual(agent, emo, "तैयार"); resolve(); };
+        let finished = false;
+        const done = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(safetyTimer);
+          card && card.classList.remove("speaking");
+          setAgentVisual(agent, emo, "तैयार");
+          resolve();
+        };
+        const safetyTimer = setTimeout(done, 7000);
+        u.onend = done;
+        u.onerror = done;
+        try { window.speechSynthesis.resume(); } catch (e) {}
         window.speechSynthesis.speak(u);
       });
     }
@@ -610,7 +621,7 @@ Reply strictly as JSON array: [{"name":"agent name","emotion":"हँसी","li
         const replies = JSON.parse(clean);
         for (const r of replies) {
           if (cancelSpeechFlag) break;
-          const ag = agents.find(a => a.name === r.name) || picks[0];
+          const ag = agents.find(a => (r.name || '').includes(a.name) || (r.name || '').toLowerCase().includes(a.en)) || picks[0];
           addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, r.emotion || "हँसी");
           await speakAsync(ag, r.line, r.emotion || "हँसी");
         }
@@ -679,7 +690,7 @@ IMPORTANT: Har line sirf 1 chhote aur punchy sentence (max 12-15 shabd) me rakho
         const replies = JSON.parse(clean);
         for (const r of replies) {
           if (cancelSpeechFlag) break;
-          const ag = agents.find(a => a.name === r.name) || picks[0];
+          const ag = agents.find(a => (r.name || '').includes(a.name) || (r.name || '').toLowerCase().includes(a.en)) || picks[0];
           addMsg(`${ag.name} (${ag.role})`, r.line, "", true, ag.role, r.emotion || "सीरियस");
           await speakAsync(ag, r.line, r.emotion || "सीरियस");
         }
