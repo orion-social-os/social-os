@@ -6,6 +6,8 @@ import subprocess
 from datetime import datetime
 from PIL import Image, ImageDraw, ImageFont
 
+HF_TOKEN = (os.environ.get("HF_TOKEN") or "").strip()
+
 def find_hindi_font():
     for path in [
         "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
@@ -24,24 +26,46 @@ def find_english_font():
             return path
     return find_hindi_font()
 
-def generate_ai_bg(topic_text, visual_hint, out_path="ai_thumb_bg.jpg"):
-    combined = f"{visual_hint} {topic_text}".strip()
-    safe_p = urllib.parse.quote(
-        f"hyper-realistic 3D cinematic YouTube thumbnail artwork directly depicting: {combined}, dramatic close-up main hero or shocked astronaut in foreground looking at massive glowing cosmic phenomenon, intense red and cyan rim lighting, movie poster composition, ultra detailed 8k, vertical 9:16, absolutely no text, no letters, no watermark"
-    )
-    url = f"https://image.pollinations.ai/prompt/{safe_p}?width=1080&height=2060&nologo=true&model=flux&seed={int(datetime.now().timestamp()) % 10000}"
+def generate_hf_image(prompt, out_path="hf_thumb_bg.jpg"):
+    if not HF_TOKEN:
+        print("HF_TOKEN missing, skipping HuggingFace API.")
+        return None
+    url = "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+    payload = json.dumps({
+        "inputs": prompt
+    }).encode("utf-8")
+    req = urllib.request.Request(url, data=payload, method="POST", headers={
+        "Authorization": f"Bearer {HF_TOKEN}",
+        "Content-Type": "application/json",
+        "Accept": "image/jpeg"
+    })
     try:
-        print(f"Generating topic-specific AI thumbnail for: {combined}")
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        print("Generating high-quality thumbnail with HuggingFace FLUX.1-schnell...")
         with urllib.request.urlopen(req, timeout=60) as resp:
+            data = resp.read()
+        if len(data) > 20000:
             with open(out_path, "wb") as f:
-                f.write(resp.read())
-        if os.path.getsize(out_path) > 30000:
+                f.write(data)
+            print("SUCCESS: HuggingFace FLUX image generated!")
             return out_path
     except Exception as e:
-        print("AI thumbnail warning:", e)
+        print(f"HuggingFace FLUX error: {e}")
+    return None
 
+def generate_ai_bg(topic_text, visual_hint, out_path="ai_thumb_bg.jpg"):
+    prompt = (
+        f"Hyper-realistic 3D cinematic movie poster YouTube thumbnail artwork directly depicting: {visual_hint}. "
+        f"Topic context: {topic_text}. Dramatic close-up main character or shocked hero in foreground, "
+        f"intense glowing red and cyan rim lighting, volumetric fog, ultra-detailed 8k, vertical 9:16 portrait composition, "
+        f"NO text, NO letters, NO words, NO watermark."
+    )
+    hf_path = generate_hf_image(prompt, out_path)
+    if hf_path:
+        return hf_path
+
+    # Backup only if HuggingFace is temporarily unavailable
     if os.path.exists("output_reel.mp4"):
+        print("Fallback: extracting frame from output_reel.mp4...")
         subprocess.run([
             "ffmpeg", "-y", "-ss", "3", "-i", "output_reel.mp4",
             "-frames:v", "1", "-q:v", "2", out_path
@@ -50,9 +74,11 @@ def generate_ai_bg(topic_text, visual_hint, out_path="ai_thumb_bg.jpg"):
     return None
 
 def create_thumbnail(out_path="thumbnail.jpg"):
+    print("AI Thumbnail Designer V4 (HuggingFace FLUX) started at", datetime.now().isoformat())
     thumb_text = "देखकर होश उड़ जाएंगे!"
-    topic_text = "black hole and great attractor pulling galaxy in deep space"
-    visual_hint = "terrified astronaut in foreground facing gigantic glowing black hole"
+    topic_text = "mysterious deep space black hole pulling galaxy"
+    visual_hint = "shocked astronaut in foreground facing gigantic glowing black hole"
+
     if os.path.exists("latest_video_brief.json"):
         try:
             with open("latest_video_brief.json", "r", encoding="utf-8") as f:
@@ -68,21 +94,19 @@ def create_thumbnail(out_path="thumbnail.jpg"):
 
     bg_path = generate_ai_bg(topic_text, visual_hint, "ai_thumb_bg.jpg")
     if not bg_path or not os.path.exists(bg_path):
+        print("ERROR: Could not generate thumbnail background.")
         return
 
-    raw = Image.open(bg_path).convert("RGBA")
-    w, h = raw.size
-    # Crop bottom 130px cleanly so zero provider watermark remains
-    if h > 1920:
-        raw = raw.crop((0, 0, w, h - 130))
-    img = raw.resize((1080, 1920))
-
+    img = Image.open(bg_path).convert("RGBA").resize((1080, 1920))
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
+
+    # Bottom gradient vignette for crisp text readability
     for y in range(1050, 1920):
         alpha = int(((y - 1050) / 870) * 225)
         draw.line([(0, y), (1080, y)], fill=(4, 0, 10, alpha))
 
+    # Top glowing red badge & gold border
     draw.rounded_rectangle([(55, 70), (500, 165)], radius=20, fill=(220, 38, 38, 250))
     draw.rectangle([(12, 12), (1068, 1908)], outline=(250, 204, 21, 245), width=14)
     img = Image.alpha_composite(img, overlay).convert("RGB")
@@ -117,7 +141,7 @@ def create_thumbnail(out_path="thumbnail.jpg"):
         y += 120
 
     img.save(out_path, "JPEG", quality=95)
-    print(f"SUCCESS! Topic-specific AI Thumbnail saved to {out_path}")
+    print(f"SUCCESS! HuggingFace FLUX Thumbnail saved to {out_path}")
 
 if __name__ == "__main__":
     create_thumbnail()
